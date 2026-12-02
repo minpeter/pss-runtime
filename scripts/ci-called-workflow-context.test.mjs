@@ -33,7 +33,7 @@ it.each([
 });
 
 it.each([
-  ["alternate runner", "runs-on: ubuntu-latest", "runs-on: self-hosted"],
+  ["alternate runner", "runs-on: ubuntu-24.04", "runs-on: self-hosted"],
   [
     "container",
     "    timeout-minutes: 45\n",

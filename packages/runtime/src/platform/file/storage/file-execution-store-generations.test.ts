@@ -28,8 +28,13 @@ import {
 } from "./file-execution-store-test-support";
 
 const filesystem = vi.hoisted(
-  (): { failingOpenPath?: string; linksRefused: boolean } => ({
+  (): {
+    failingOpenPath?: string;
+    linksRefused: boolean;
+    rejectReadOnlyFileSync: boolean;
+  } => ({
     linksRefused: false,
+    rejectReadOnlyFileSync: false,
   })
 );
 
@@ -45,10 +50,22 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       filesystem.linksRefused && !existingPath.endsWith(".tmp")
         ? failure("EPERM")
         : actual.link(existingPath, newPath),
-    open: (...args: Parameters<typeof actual.open>) =>
-      args[0] === filesystem.failingOpenPath
-        ? failure("EIO")
-        : actual.open(...args),
+    open: async (...args: Parameters<typeof actual.open>) => {
+      if (args[0] === filesystem.failingOpenPath) {
+        return failure("EIO");
+      }
+      const handle = await actual.open(...args);
+      if (
+        filesystem.rejectReadOnlyFileSync &&
+        (args[1] === undefined || args[1] === "r")
+      ) {
+        const stats = await handle.stat();
+        if (stats.isFile()) {
+          handle.sync = () => failure("EPERM");
+        }
+      }
+      return handle;
+    },
   };
 });
 
@@ -200,6 +217,30 @@ describe("FileExecutionStore generations", () => {
     });
     await expect(store.turns.get("run:published")).resolves.toMatchObject({
       runId: "run:published",
+    });
+  });
+
+  it("opens synced generation files with write access for Windows fsync compatibility", async () => {
+    // Given: a filesystem where fsync on a read-only file handle fails with EPERM (Windows FlushFileBuffers).
+    const directory = await tempDir();
+    const store = new FileExecutionStore(directory);
+    filesystem.rejectReadOnlyFileSync = true;
+    try {
+      // When: a generation is initialized and committed.
+      await store.turns.create(runRecord(RUN_ID));
+      await store.transaction(async (tx) => {
+        await tx.turns.create(runRecord("run:windows-sync"));
+      });
+    } finally {
+      filesystem.rejectReadOnlyFileSync = false;
+    }
+
+    // Then: every write committed cleanly without triggering read-only fsync EPERM.
+    await expect(store.turns.get(RUN_ID)).resolves.toMatchObject({
+      runId: RUN_ID,
+    });
+    await expect(store.turns.get("run:windows-sync")).resolves.toMatchObject({
+      runId: "run:windows-sync",
     });
   });
 

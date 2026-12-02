@@ -226,7 +226,8 @@ async function linkTree(source: string, target: string): Promise<void> {
 }
 
 async function syncFile(file: string): Promise<void> {
-  const handle = await open(file, "r");
+  // Windows FlushFileBuffers (backing fsync) requires write access on the handle.
+  const handle = await open(file, "r+");
   try {
     await handle.sync();
   } finally {
