@@ -131,9 +131,9 @@ function calledJobShapeProblems(jobId, job, workflowPath) {
       `${workflowPath} runner job "${jobId}" has unapproved fields: ${unknownKeys.join(", ")}`
     );
   }
-  if (job?.["runs-on"] !== "ubuntu-latest") {
+  if (job?.["runs-on"] !== "ubuntu-24.04") {
     problems.push(
-      `${workflowPath} runner job "${jobId}" must run on ubuntu-latest`
+      `${workflowPath} runner job "${jobId}" must run on ubuntu-24.04`
     );
   }
   if (job?.name !== JOB_NAMES[jobId]) {
