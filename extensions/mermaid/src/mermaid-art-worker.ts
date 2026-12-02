@@ -12,21 +12,10 @@ const HEADER_SEMICOLON_PATTERN =
   /^(\s*(?:graph|flowchart)\s+[A-Za-z]{2})\s*;+\s*/;
 const TRAILING_SEMICOLON_PATTERN = /;[ \t]*$/gm;
 const FLOWCHART_HEADER_PATTERN = /^\s*(?:graph|flowchart)\b/;
-const ARROW_TOKEN = "(-->>|->>|-->|->|==>|-.->)";
-const ARROW_PREFIX = "([\\p{L}\\w\\]\\)}\"'])";
-const ARROW_BEFORE_NODE_PATTERN = new RegExp(
-  `${ARROW_PREFIX}${ARROW_TOKEN}(?=[^\\s|])`,
-  "gu"
-);
-const ARROW_BEFORE_LABEL_PATTERN = new RegExp(
-  `${ARROW_PREFIX}${ARROW_TOKEN}(?=\\|)`,
-  "gu"
-);
-const ARROW_BEFORE_SPACE_PATTERN = new RegExp(
-  `${ARROW_PREFIX}${ARROW_TOKEN}(?=\\s)`,
-  "gu"
-);
-const EDGE_LABEL_TARGET_PATTERN = /((?:-->|->>|-->>|->)\|[^|\n]+\|)(?=\S)/g;
+const ARROW_TOKENS = ["-->>", "->>", "-->", "->", "==>", "-.->"] as const;
+const EDGE_LABEL_ARROW_TOKENS = ["-->>", "->>", "-->", "->"] as const;
+const ARROW_PREFIX_CHAR_PATTERN = /^[\p{L}\w\])}"']$/u;
+const WHITESPACE_CHAR_PATTERN = /^\s$/;
 const TIGHT_BARE_LINK_PATTERN = /(\w)--(\w)/g;
 const EDGE_RUN_PATTERN = /-{2,}|-\.|-|={2,}|\.\./;
 const AMPERSAND_PATTERN = /&/g;
@@ -62,13 +51,87 @@ const TIGHT_PRESET: AsciiPreset = {
 // idioms like `A-->B` and `A-->|yes|B` are spaced out here first - outside
 // bracket and pipe spans, where arrow-like text is content. Nesting a
 // bracket inside a label makes the source unsupported instead.
+const matchTokenAt = (
+  text: string,
+  index: number,
+  tokens: readonly string[]
+): string | undefined => {
+  for (const token of tokens) {
+    if (text.startsWith(token, index)) {
+      return token;
+    }
+  }
+  return;
+};
+
+const spaceArrowTokens = (text: string): string => {
+  let output = "";
+  let index = 0;
+  while (index < text.length) {
+    const codePoint = text.codePointAt(index);
+    const char = codePoint === undefined ? "" : String.fromCodePoint(codePoint);
+    const nextIndex = index + char.length;
+    if (ARROW_PREFIX_CHAR_PATTERN.test(char)) {
+      const token = matchTokenAt(text, nextIndex, ARROW_TOKENS);
+      if (token !== undefined) {
+        const afterToken = nextIndex + token.length;
+        const following = text[afterToken];
+        if (
+          following === "|" ||
+          (following !== undefined && WHITESPACE_CHAR_PATTERN.test(following))
+        ) {
+          output += `${char} ${token}`;
+          index = afterToken;
+          continue;
+        }
+        if (following !== undefined) {
+          output += `${char} ${token} `;
+          index = afterToken;
+          continue;
+        }
+      }
+    }
+    output += char;
+    index = nextIndex;
+  }
+  return output;
+};
+
+const spaceEdgeLabelTargets = (text: string): string => {
+  let output = "";
+  let index = 0;
+  while (index < text.length) {
+    const token = matchTokenAt(text, index, EDGE_LABEL_ARROW_TOKENS);
+    if (token !== undefined && text[index + token.length] === "|") {
+      const labelStart = index + token.length + 1;
+      const closePipe = text.indexOf("|", labelStart);
+      if (
+        closePipe > labelStart &&
+        !text.slice(labelStart, closePipe).includes("\n")
+      ) {
+        const afterPipe = closePipe + 1;
+        const following = text[afterPipe];
+        if (
+          following !== undefined &&
+          !WHITESPACE_CHAR_PATTERN.test(following)
+        ) {
+          output += `${text.slice(index, afterPipe)} `;
+          index = afterPipe;
+          continue;
+        }
+      }
+    }
+    output += text[index] ?? "";
+    index += 1;
+  }
+  return output;
+};
+
 const spaceSegment = (text: string): string =>
-  text
-    .replace(ARROW_BEFORE_LABEL_PATTERN, "$1 $2")
-    .replace(ARROW_BEFORE_NODE_PATTERN, "$1 $2 ")
-    .replace(ARROW_BEFORE_SPACE_PATTERN, "$1 $2")
-    .replace(EDGE_LABEL_TARGET_PATTERN, "$1 ")
-    .replace(TIGHT_BARE_LINK_PATTERN, "$1 -- $2");
+  spaceEdgeLabelTargets(spaceArrowTokens(text)).replace(
+    TIGHT_BARE_LINK_PATTERN,
+    "$1 -- $2"
+  );
 
 const isSpanOpener = (char: string): boolean =>
   char === "[" || char === "{" || char === "(";
