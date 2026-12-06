@@ -27,9 +27,17 @@ overrides:
   # Security-only, parent-scoped resolutions where direct updates cannot reach the vulnerable edge.
   # Keep these exact so unrelated consumers retain their declared dependency ranges.
   '@vercel/agent-eval@2.2.1>@ai-sdk/anthropic': 2.0.102
+  '@vercel/agent-eval@2.2.1>glob': 14.0.7
+  '@vercel/agent-eval@2.2.1>minimatch': 11.0.10
   '@ai-sdk/provider-utils@3.0.37>undici': 6.29.1
   'miniflare@5.20261012.1-beta>undici': 7.30.1
   'dockerode@4.0.12>uuid': 11.1.1
+  'cross-spawn@<6.0.10': 6.0.10
+  'cross-spawn@>=7.0.0 <7.1.2': 7.1.2
+  'minimatch@>=7.0.0 <=11.0.7': 11.0.10
+  'ws@>=8.0.0 <8.23.0': 8.23.1
+  '@hono/node-server@>=2.0.0 <2.1.6': 2.1.11
+  'hono@<4.13.16': 4.13.23
   read-yaml-file: 2.1.0
   typescript: ^7.0.2
   rolldown-plugin-dts: 0.27.2
