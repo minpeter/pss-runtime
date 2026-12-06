@@ -205,7 +205,7 @@ describe("workflow classification (VAL-CROSS-004)", () => {
     const problems = workflowClassProblems(
       classSet({
         ".github/workflows/ci.yml": classWorkflow(
-          ["pull_request", "push", "workflow_call", "workflow_dispatch"],
+          ["pull_request", "workflow_call", "workflow_dispatch"],
           null
         ),
         ".github/workflows/release.yml": reusableWorkflow(

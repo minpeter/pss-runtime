@@ -45,8 +45,8 @@ export const FAST_GATE_STEPS = [
 export const WORKFLOW_CLASSES = [
   {
     path: CI_INVENTORY_WORKFLOW,
-    require: ["pull_request", "push", "workflow_call", "workflow_dispatch"],
-    forbid: ["schedule"],
+    require: ["pull_request", "workflow_call", "workflow_dispatch"],
+    forbid: ["push", "schedule"],
     bounded: true,
   },
   {
