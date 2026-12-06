@@ -251,7 +251,6 @@
     "types:packages/runtime/src/thread/runtime/turn-processor-options.ts#ActiveTurn",
     "types:packages/runtime/src/thread/state/snapshot.ts#AgentThreadSnapshotV1",
     "types:packages/runtime/src/thread/state/snapshot.ts#AgentThreadSnapshotV2",
-    "types:packages/runtime/src/thread/state/snapshot.ts#AgentThreadSnapshotV3",
-    "unlisted:apps/worker-agent/src/agent/agent-do.test.ts#cloudflare"
+    "types:packages/runtime/src/thread/state/snapshot.ts#AgentThreadSnapshotV3"
   ]
 }
