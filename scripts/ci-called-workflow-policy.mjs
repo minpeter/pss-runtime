@@ -5,16 +5,16 @@ const githubExpression = (name) => `\${{ ${name} }}`;
 const CHECKOUT_ACTION =
   "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1";
 const PNPM_ACTION =
-  "pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413";
+  "pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115";
 const NODE_ACTION =
   "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1";
 const UPLOAD_ACTION =
   "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9";
 const SANDBOX_ACTION = "./.github/actions/ci-sandbox-prerequisite";
 const CANONICAL_STEPS_SHA256 = {
-  artifacts: "006aaf426c6da79146cd7b9c7e77ab5d4ca33139ce3f4e473403ec8010e1b172",
+  artifacts: "9ee371e347d475cbe98ce3724fa7cf8de22f59d02b1201ac6e8ebf08fa745e4c",
   validation:
-    "1e57f73afa3d7d324d33af442f0de2955fbef1865198548dba83c83e470ae611",
+    "c7b4f74348b9f5d0fc9307635960128aa730942eb9b243839a49532baa3b67c5",
 };
 const CALLED_JOB_IDS = ["validation", "artifacts"];
 const CALLED_JOB_KEYS = new Set([
