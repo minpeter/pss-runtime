@@ -194,7 +194,7 @@ describe("BaseToolCallView rendering", () => {
   });
 });
 
-const collapseBlankLines = (lines: string[]): string[] =>
+const collapseBlankLines = (lines: readonly string[]): string[] =>
   lines.map((line) => (line.trim().length === 0 ? "" : line.trimEnd()));
 
 describe("BaseToolCallView render shape fixtures", () => {

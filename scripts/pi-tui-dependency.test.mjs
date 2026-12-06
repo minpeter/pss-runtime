@@ -11,7 +11,7 @@ describe("pi-tui workspace compatibility", () => {
     const range = manifest("apps/coding-agent/package.json").dependencies[
       dependency
     ];
-    expect(range).toBe("^0.85.1");
+    expect(range).toBe("^1.4.0");
     expect(manifest("package.json").devDependencies[dependency]).toBe(range);
     for (const extension of ["latex", "mermaid"]) {
       expect(
@@ -27,7 +27,7 @@ describe("pi-tui workspace compatibility", () => {
     ]) {
       expect(lock.importers[path][field][dependency]).toEqual({
         specifier: range,
-        version: "0.85.1",
+        version: "1.8.0",
       });
     }
   });

@@ -65,6 +65,7 @@ vi.mock("@earendil-works/pi-tui", async (importOriginal) => {
     readonly clearScreen = noop;
     readonly hideCursor = noop;
     readonly moveBy = noop;
+    readonly setProgramStatus = noop;
     readonly setProgress = noop;
     readonly setTitle = noop;
     readonly showCursor = noop;

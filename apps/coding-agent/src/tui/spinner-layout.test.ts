@@ -33,7 +33,7 @@ const mountInlineSpinner = (chat: Container, label: string): (() => void) => {
   };
 };
 
-const countTrailingBlanks = (lines: string[]): number => {
+const countTrailingBlanks = (lines: readonly string[]): number => {
   let n = 0;
   for (let i = lines.length - 1; i >= 0; i--) {
     if (lines[i].trim().length === 0) {
@@ -46,7 +46,7 @@ const countTrailingBlanks = (lines: string[]): number => {
 };
 
 const countLeadingBlanksBefore = (
-  lines: string[],
+  lines: readonly string[],
   predicate: (line: string) => boolean
 ): number => {
   const idx = lines.findIndex(predicate);

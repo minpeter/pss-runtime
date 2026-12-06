@@ -43,7 +43,7 @@ interface MermaidMarkdownOptions {
   defaultTextStyle?: MarkdownTextStyle;
   delegate?: (text: string) => {
     dispose?(): void;
-    render(width: number): string[];
+    render(width: number): readonly string[];
   };
   requestRender?: () => void;
   signal?: AbortSignal;
@@ -190,7 +190,7 @@ export class MermaidMarkdown implements Component {
   private readonly controller = new AbortController();
   private readonly delegateViews = new Map<
     string,
-    { dispose?(): void; render(width: number): string[] }
+    { dispose?(): void; render(width: number): readonly string[] }
   >();
   private disposed = false;
   private readonly options: MermaidMarkdownOptions;
@@ -346,17 +346,19 @@ export class MermaidMarkdown implements Component {
   ): string[] {
     const delegate = this.options.delegate;
     if (delegate === undefined) {
-      return new Markdown(
-        text,
-        this.paddingX,
-        paddingY,
-        this.theme,
-        this.options.defaultTextStyle
-      ).render(width);
+      return [
+        ...new Markdown(
+          text,
+          this.paddingX,
+          paddingY,
+          this.theme,
+          this.options.defaultTextStyle
+        ).render(width),
+      ];
     }
     const lines = this.delegateMarkdown(delegate, text).render(width);
     if (paddingY <= 0) {
-      return lines;
+      return [...lines];
     }
     const emptyLine = " ".repeat(width);
     const margin = Array.from({ length: paddingY }, () => emptyLine);
@@ -366,10 +368,10 @@ export class MermaidMarkdown implements Component {
   private delegateMarkdown(
     delegate: (text: string) => {
       dispose?(): void;
-      render(width: number): string[];
+      render(width: number): readonly string[];
     },
     text: string
-  ): { dispose?(): void; render(width: number): string[] } {
+  ): { dispose?(): void; render(width: number): readonly string[] } {
     const existing = this.delegateViews.get(text);
     if (existing !== undefined) {
       return existing;

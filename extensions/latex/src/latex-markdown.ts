@@ -68,7 +68,7 @@ interface LatexMarkdownOptions {
   defaultTextStyle?: MarkdownTextStyle;
   delegate?: (text: string) => {
     dispose?(): void;
-    render(width: number): string[];
+    render(width: number): readonly string[];
   };
   foregroundColor?: string;
   requestRender?: () => void;
@@ -700,7 +700,7 @@ export class LatexMarkdown implements Component {
   private readonly renderStates = new Map<string, MathRenderState>();
   private readonly delegateViews = new Map<
     string,
-    { dispose?(): void; render(width: number): string[] }
+    { dispose?(): void; render(width: number): readonly string[] }
   >();
   private text: string;
   private readonly theme: MarkdownTheme;
@@ -808,17 +808,19 @@ export class LatexMarkdown implements Component {
     const highlighted = highlightInlineMath(text);
     const delegate = this.options.delegate;
     if (delegate === undefined) {
-      return new Markdown(
-        highlighted,
-        this.paddingX,
-        paddingY,
-        this.theme,
-        this.options.defaultTextStyle
-      ).render(width);
+      return [
+        ...new Markdown(
+          highlighted,
+          this.paddingX,
+          paddingY,
+          this.theme,
+          this.options.defaultTextStyle
+        ).render(width),
+      ];
     }
     const lines = this.delegateMarkdown(delegate, highlighted).render(width);
     if (paddingY <= 0) {
-      return lines;
+      return [...lines];
     }
     const emptyLine = " ".repeat(width);
     const margin = Array.from({ length: paddingY }, () => emptyLine);
@@ -828,10 +830,10 @@ export class LatexMarkdown implements Component {
   private delegateMarkdown(
     delegate: (text: string) => {
       dispose?(): void;
-      render(width: number): string[];
+      render(width: number): readonly string[];
     },
     text: string
-  ): { dispose?(): void; render(width: number): string[] } {
+  ): { dispose?(): void; render(width: number): readonly string[] } {
     const existing = this.delegateViews.get(text);
     if (existing !== undefined) {
       return existing;

@@ -46,7 +46,7 @@ export class SnapshotText extends Text {
           { width, paddingX: this.#paddingX, paddingY: this.#paddingY },
           this.#background
         )
-      : super.render(width);
+      : [...super.render(width)];
   }
   captureCold(width: number): ColdContent {
     return preservePresentation(
@@ -91,7 +91,7 @@ export class SnapshotMarkdown extends Markdown {
   captureCold(width: number): ColdContent {
     const { highlightCode, codeBlockIndent, ...styles } = this.#theme;
     const highlighted: Record<string, readonly string[]> = {};
-    let rows: string[];
+    let rows: readonly string[];
     if (highlightCode) {
       // Highlight once synchronously while HOT. COLD only looks up copied runs.
       const capturingTheme = {

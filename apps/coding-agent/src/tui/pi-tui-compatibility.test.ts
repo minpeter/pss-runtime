@@ -30,6 +30,7 @@ describe("installed pi-tui public surface", () => {
       hideCursor: vi.fn(),
       showCursor: vi.fn(),
       moveBy: noop,
+      setProgramStatus: noop,
       setProgress: noop,
       setTitle: noop,
     };

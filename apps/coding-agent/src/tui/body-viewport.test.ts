@@ -31,7 +31,8 @@ const source = (count: number): string =>
     { length: count },
     (_, i) => `ROW_${String(i + 1).padStart(2, "0")}`
   ).join("\n");
-const plain = (rows: string[]): string[] => rows.map(stripTerminalSequences);
+const plain = (rows: readonly string[]): string[] =>
+  rows.map(stripTerminalSequences);
 
 describe("auto-following body rows", () => {
   it.each([0, 1, 8, 9, 30])(
