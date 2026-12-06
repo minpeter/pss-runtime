@@ -30,7 +30,7 @@ const theme: MarkdownTheme = {
   underline: identity,
 };
 const paragraph = Array.from({ length: 40 }, (_, i) => `word${i}`).join(" ");
-const plain = (rows: string[]) =>
+const plain = (rows: readonly string[]) =>
   rows.map(stripTerminalSequences).map((row) => row.trimEnd());
 
 describe("COLD resize layout", () => {

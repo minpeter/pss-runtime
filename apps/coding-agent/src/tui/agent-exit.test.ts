@@ -19,6 +19,7 @@ vi.mock("@earendil-works/pi-tui", async (importOriginal) => {
     readonly kittyProtocolActive = false;
     readonly moveBy = noop;
     readonly rows = 24;
+    readonly setProgramStatus = noop;
     readonly setProgress = noop;
     readonly setTitle = noop;
     readonly showCursor = noop;

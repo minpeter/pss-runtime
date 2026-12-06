@@ -13,7 +13,10 @@ import {
 const BODY_ROWS = 8;
 
 /** Render-only tail window; never shorten the component's underlying source. */
-export const renderBodyTail = (lines: string[], width: number): string[] => {
+export const renderBodyTail = (
+  lines: readonly string[],
+  width: number
+): string[] => {
   // Graphics transmissions and their reserved rows are atomic. The text viewport
   // does not support clipping Kitty, iTerm2, or DCS (including sixel) graphics.
   if (
@@ -24,7 +27,7 @@ export const renderBodyTail = (lines: string[], width: number): string[] => {
         line.includes("\x1bP")
     )
   ) {
-    return lines;
+    return [...lines];
   }
   if (lines.length === 0) {
     return [];

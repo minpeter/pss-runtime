@@ -18,5 +18,5 @@ export const renderBoundedText = (
         ).join("")
       : text;
   const padding = Math.min(paddingX, Math.max(0, Math.floor((width - 2) / 2)));
-  return new Text(source, padding, paddingY, background).render(width);
+  return [...new Text(source, padding, paddingY, background).render(width)];
 };

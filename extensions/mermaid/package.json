@@ -43,7 +43,7 @@
     "vitest": "^4.1.12"
   },
   "peerDependencies": {
-    "@earendil-works/pi-tui": "^0.85.1",
+    "@earendil-works/pi-tui": "^1.4.0",
     "@minpeter/pss-coding-agent": "^0.0.14-next.14"
   },
   "engines": {

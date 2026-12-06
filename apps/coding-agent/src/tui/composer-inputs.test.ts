@@ -72,7 +72,7 @@ describe("complete composer inputs", () => {
       const rows = input.render(width);
       expect(stripTerminalSequences(rows[0])).toBe(" ");
       expect(rows[0]).toContain(CURSOR_MARKER);
-      expect(input.getValue()).toBe("Zdraft");
+      expect(input.getValue()).toBe("draftZ");
     }
   );
   it("budgets actual autocomplete and preserves the selected option after resize", async () => {

@@ -186,12 +186,14 @@ export const renderColdContent = (
           content.background && styleFunction(content.background)
         );
       }
-      return new Text(
-        content.text,
-        content.paddingX,
-        content.paddingY,
-        content.background && styleFunction(content.background)
-      ).render(width);
+      return [
+        ...new Text(
+          content.text,
+          content.paddingX,
+          content.paddingY,
+          content.background && styleFunction(content.background)
+        ).render(width),
+      ];
     case "markdown": {
       const { color, bgColor, ...flags } = content.defaultStyle ?? {};
       const style = content.defaultStyle && {
@@ -199,13 +201,15 @@ export const renderColdContent = (
         color: color && styleFunction(color),
         bgColor: bgColor && styleFunction(bgColor),
       };
-      const rows = new Markdown(
-        content.text,
-        content.paddingX,
-        content.paddingY,
-        restoreTheme(content.theme),
-        style
-      ).render(width);
+      const rows = [
+        ...new Markdown(
+          content.text,
+          content.paddingX,
+          content.paddingY,
+          restoreTheme(content.theme),
+          style
+        ).render(width),
+      ];
       if (content.trimEnd) {
         while (rows.length && !rows.at(-1)?.trim()) {
           rows.pop();
@@ -222,7 +226,7 @@ export const renderColdContent = (
 
 export const preservePresentation = (
   content: ColdContent,
-  rows: string[],
+  rows: readonly string[],
   width: number
 ): ColdContent => {
   const captured = renderColdContent(content, width);

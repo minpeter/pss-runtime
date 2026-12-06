@@ -9,7 +9,10 @@ import {
 } from "@earendil-works/pi-tui";
 
 /** Keep the selected row, rather than the tail of a menu, when space is scarce. */
-export function selectionWindow(lines: string[], rows: number): string[] {
+export function selectionWindow(
+  lines: readonly string[],
+  rows: number
+): string[] {
   const selected = lines.findIndex((line) =>
     stripTerminalSequences(line).trimStart().startsWith("→")
   );

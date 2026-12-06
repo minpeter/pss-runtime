@@ -22,7 +22,7 @@ const entries = Array.from({ length: 15 }, (_, index) => ({
   key: `cwd:/work#id${index.toString().padStart(6, "0")}`,
   name: `item${index.toString().padStart(2, "0")}`,
 }));
-const plain = (rows: string[]) => rows.map(stripTerminalSequences);
+const plain = (rows: readonly string[]) => rows.map(stripTerminalSequences);
 const PREFIX = /^\s*→?\s*/;
 const METADATA = / {2}#| {2}updated/;
 const ELLIPSIS = /\.+\s*$/;

@@ -301,7 +301,9 @@ describe("coding-agent extension capabilities", () => {
       ({
         delegate,
       }: {
-        delegate?: (text: string) => { render(width: number): string[] };
+        delegate?: (text: string) => {
+          render(width: number): readonly string[];
+        };
       }) => {
         let text = "";
         return {
