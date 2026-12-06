@@ -108,6 +108,14 @@ class TestSpan {
   setStatus(_status: TracingSpanStatus) {
     return this;
   }
+
+  addLink(_link: TracingSpanLink) {
+    return this;
+  }
+
+  addLinks(_links: readonly TracingSpanLink[]) {
+    return this;
+  }
 }
 
 const testTracing: Tracing = {
@@ -123,6 +131,9 @@ const testTracing: Tracing = {
   },
   getActiveSpan() {
     return;
+  },
+  withActiveSpan(_span, callback, ...args) {
+    return callback(...args);
   },
 };
 
@@ -579,6 +590,9 @@ function createWebhookEnv(namespace: DurableObjectNamespace): Env {
 function createExecutionContext(): ExecutionContext {
   return {
     exports: {},
+    mapVirtualHost(_fetcher: Fetcher, _port: number) {
+      return "";
+    },
     passThroughOnException() {
       return;
     },

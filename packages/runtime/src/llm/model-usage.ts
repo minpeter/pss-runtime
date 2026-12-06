@@ -1,4 +1,4 @@
-import type { LanguageModel, LanguageModelUsage } from "ai";
+import type { FinishReason, LanguageModel, LanguageModelUsage } from "ai";
 import type { ModelUsage } from "../thread/protocol/events";
 
 const SAFE_TELEMETRY_IDENTIFIER_PATTERN =
@@ -22,7 +22,7 @@ export function modelUsageEvent({
 }: {
   readonly attemptId: string;
   readonly durationMs?: number;
-  readonly finishReason?: ModelUsage["finishReason"];
+  readonly finishReason?: FinishReason | ModelUsage["finishReason"];
   readonly modelId?: string;
   readonly provider?: string;
   readonly usage?: LanguageModelUsage;
