@@ -76,6 +76,56 @@ function parseDefaultConfigCall(source, expectedCallee) {
   };
 }
 
+function collectExpressionObjects(expr, out) {
+  if (!expr) {
+    return;
+  }
+  if (expr.type === "ObjectExpression") {
+    out.push(expr);
+  } else if (expr.type === "ConditionalExpression") {
+    collectExpressionObjects(expr.consequent, out);
+    collectExpressionObjects(expr.alternate, out);
+  } else if (expr.type === "ParenthesizedExpression") {
+    collectExpressionObjects(expr.expression, out);
+  } else if (
+    expr.type === "TSAsExpression" ||
+    expr.type === "TSSatisfiesExpression"
+  ) {
+    collectExpressionObjects(expr.expression, out);
+  }
+}
+
+function collectConfigObjects(arg) {
+  const objects = [];
+  if (
+    arg.type === "ArrowFunctionExpression" ||
+    arg.type === "FunctionExpression"
+  ) {
+    if (arg.body?.type === "BlockStatement") {
+      walkAst(arg.body, (node) => {
+        if (node.type === "ReturnStatement") {
+          collectExpressionObjects(node.argument, objects);
+        }
+      });
+    } else {
+      collectExpressionObjects(arg.body, objects);
+    }
+    return objects;
+  }
+  collectExpressionObjects(arg, objects);
+  return objects;
+}
+
+function extractPortValue(node) {
+  if (node?.type === "NumericLiteral") {
+    return node.value;
+  }
+  if (node?.type === "StringLiteral") {
+    return JSON.stringify(node.value);
+  }
+  return "<non-literal>";
+}
+
 function extractDevObject(obj) {
   let ip;
   let port;
@@ -91,10 +141,7 @@ function extractDevObject(obj) {
           : "<non-literal>";
     } else if (key === "port") {
       hasPort = true;
-      port =
-        prop.value?.type === "NumericLiteral"
-          ? prop.value.value
-          : "<non-literal>";
+      port = extractPortValue(prop.value);
     }
   }
   return { ip, port, hasIp, hasPort };
@@ -106,17 +153,30 @@ export function parseWranglerDevBlocks(source) {
     return { blocks: null, error };
   }
   const blocks = [];
-  walkAst(arg, (node) => {
-    if (propertyName(node) !== "dev") {
-      return;
+  for (const configObj of collectConfigObjects(arg)) {
+    for (const prop of configObj.properties) {
+      if (propertyName(prop) !== "dev") {
+        continue;
+      }
+      if (prop.value?.type === "ObjectExpression") {
+        blocks.push(extractDevObject(prop.value));
+      } else {
+        blocks.push({ invalid: true });
+      }
     }
-    if (node.value?.type === "ObjectExpression") {
-      blocks.push(extractDevObject(node.value));
-    } else {
-      blocks.push({ invalid: true });
-    }
-  });
+  }
   return { blocks, error: null };
+}
+
+function extractWorkerEntrypoint(workerObj) {
+  for (const prop of workerObj.properties) {
+    if (propertyName(prop) === "entrypoint") {
+      return prop.value?.type === "StringLiteral"
+        ? prop.value.value
+        : "<non-literal>";
+    }
+  }
+  return;
 }
 
 export function parseCloudflareEntrypoints(source) {
@@ -125,27 +185,15 @@ export function parseCloudflareEntrypoints(source) {
     return { entrypoints: null, error };
   }
   const entrypoints = [];
-  walkAst(arg, (node) => {
-    if (
-      propertyName(node) !== "worker" ||
-      node.value?.type !== "ObjectExpression"
-    ) {
-      return;
-    }
-    let found = false;
-    for (const prop of node.value.properties) {
-      if (propertyName(prop) === "entrypoint") {
-        found = true;
-        entrypoints.push(
-          prop.value?.type === "StringLiteral"
-            ? prop.value.value
-            : "<non-literal>"
-        );
+  for (const configObj of collectConfigObjects(arg)) {
+    for (const prop of configObj.properties) {
+      if (
+        propertyName(prop) === "worker" &&
+        prop.value?.type === "ObjectExpression"
+      ) {
+        entrypoints.push(extractWorkerEntrypoint(prop.value));
       }
     }
-    if (!found) {
-      entrypoints.push(undefined);
-    }
-  });
+  }
   return { entrypoints, error: null };
 }

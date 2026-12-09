@@ -70,17 +70,18 @@ function ciInstallRuns(ciDoc) {
 export function canonicalFacts(root = ".") {
   const pkg = readJson(root, "package.json");
   const workerPkg = readJson(root, WORKER_PACKAGE);
-  const wranglerDev = parseWranglerDevBlocks(
+  const wrangler = parseWranglerDevBlocks(
     readFileSync(join(root, WRANGLER_CONFIG), "utf8")
-  ).blocks?.[0];
+  );
   const ci = parseYaml(readFileSync(join(root, CI_WORKFLOW), "utf8"));
   return {
     nodeMin: Number(PINNED_NODE.exec(pkg.engines?.node ?? "")?.[1]),
     pnpmVersion: PINNED_PNPM.exec(pkg.packageManager ?? "")?.[1] ?? null,
     installRuns: ciInstallRuns(ci),
     worker: {
-      host: wranglerDev?.ip,
-      port: wranglerDev?.port,
+      host: wrangler.blocks?.[0]?.ip,
+      port: wrangler.blocks?.[0]?.port,
+      ...(wrangler.error ? { parseError: wrangler.error } : {}),
       devWorker: workerPkg.scripts?.["dev:worker"] ?? "",
       predev: workerPkg.scripts?.predev ?? "",
     },
@@ -90,6 +91,7 @@ export function canonicalFacts(root = ".") {
 // The canonical facts themselves must hold, or no comparison is meaningful.
 export function factProblems(facts) {
   const problems = [];
+  const { host, port, parseError, devWorker, predev } = facts.worker;
   if (facts.nodeMin !== 24) {
     problems.push("package.json engines.node must pin Node >=24");
   }
@@ -101,17 +103,19 @@ export function factProblems(facts) {
       "ci.yml install step is not `pnpm install --frozen-lockfile`"
     );
   }
-  if (facts.worker.host !== WORKER_HOST || facts.worker.port !== WORKER_PORT) {
+  if (parseError) {
+    problems.push(`${WRANGLER_CONFIG} parse error: ${parseError}`);
+  } else if (host !== WORKER_HOST || port !== WORKER_PORT) {
     problems.push(
-      `wrangler dev binding must be ${WORKER_HOST}:${WORKER_PORT}, found ${facts.worker.host}:${facts.worker.port}`
+      `wrangler dev binding must be ${WORKER_HOST}:${WORKER_PORT}, found ${host}:${port}`
     );
   }
-  if (facts.worker.devWorker !== "cf dev --mode dev") {
+  if (devWorker !== "cf dev --mode dev") {
     problems.push(
-      `worker dev:worker script must be \`cf dev --mode dev\`, found: ${facts.worker.devWorker}`
+      `worker dev:worker script must be \`cf dev --mode dev\`, found: ${devWorker}`
     );
   }
-  if (!PRE_DEV_BUILDS_RUNTIME.test(facts.worker.predev)) {
+  if (!PRE_DEV_BUILDS_RUNTIME.test(predev)) {
     problems.push("worker predev script does not build the runtime first");
   }
   return problems;
@@ -119,12 +123,10 @@ export function factProblems(facts) {
 
 // Normalized claims extracted from one document.
 export function docFacets(text) {
-  const endpoints = new Set();
-  for (const match of text.matchAll(HOST_PORT)) {
-    endpoints.add(`${match[1]}:${match[2]}`);
-  }
   return {
-    endpoints,
+    endpoints: new Set(
+      [...text.matchAll(HOST_PORT)].map((m) => `${m[1]}:${m[2]}`)
+    ),
     wordPorts: new Set([...text.matchAll(PORT_WORD)].map((m) => m[1])),
     installers: new Set(
       [...text.matchAll(NON_PNPM_INSTALL)].map((m) => m[1].toLowerCase())

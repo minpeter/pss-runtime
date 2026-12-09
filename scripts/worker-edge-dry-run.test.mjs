@@ -163,6 +163,7 @@ describe("CI edge-dry-run job reference (VAL-WORKER-038)", () => {
       "cf deploy --secrets-file .dev.vars",
       "cf versions deploy",
       "pnpm --filter @minpeter/pss-worker-agent ship:worker",
+      "echo --dry-run && cf deploy",
     ]) {
       const mutated = workflows.map(({ path, source }) => ({
         path,

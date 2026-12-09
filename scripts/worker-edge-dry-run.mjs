@@ -36,8 +36,8 @@ export const EDGE_DRY_RUN_JOB = "edge-dry-run";
 
 const DRY_RUN_FLAG = "--dry-run";
 const DEPLOY_PATTERN = /\b(?:cf(?:\s+versions)?|wrangler(?:@\S+)?)\s+deploy\b/;
-const WORKFLOW_DEPLOY_PATTERN =
-  /\b(?:(?:cf(?:\s+versions)?|wrangler(?:@\S+)?)\s+deploy|ship:worker)\b/;
+const SHIP_WORKER_PATTERN = /\bship:worker\b/;
+const COMMAND_SEPARATOR = /[\n;&|]+/;
 const SECRET_REF_PATTERN = /secrets\./;
 const VERIFY_EDGE_TOKEN = "verify:edge";
 
@@ -129,6 +129,15 @@ function jobReferencesSecrets(job) {
   return envBlocks.some((env) => SECRET_REF_PATTERN.test(JSON.stringify(env)));
 }
 
+function hasRealDeployCommand(run) {
+  return run.split(COMMAND_SEPARATOR).some((segment) => {
+    if (SHIP_WORKER_PATTERN.test(segment)) {
+      return true;
+    }
+    return DEPLOY_PATTERN.test(segment) && !segment.includes(DRY_RUN_FLAG);
+  });
+}
+
 function scanWorkflowRuns(workflows, problems) {
   const invocations = [];
   for (const { path, doc } of parseWorkflowDocs(workflows, problems)) {
@@ -137,7 +146,7 @@ function scanWorkflowRuns(workflows, problems) {
         if (run.includes(VERIFY_EDGE_TOKEN)) {
           invocations.push({ path, jobName, job, run });
         }
-        if (WORKFLOW_DEPLOY_PATTERN.test(run) && !run.includes(DRY_RUN_FLAG)) {
+        if (hasRealDeployCommand(run)) {
           problems.push(
             `${path} job "${jobName}" runs a real deploy; CI must never deploy`
           );

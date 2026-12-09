@@ -124,6 +124,16 @@ describe("loopback-only local validation (VAL-SEC-042)", () => {
         )
       ).some((p) => p.includes("<non-literal>"))
     ).toBe(true);
+    expect(
+      wranglerBindingProblems(
+        asConfig('{ nested: { dev: { ip: "127.0.0.1", port: 8792 } } }')
+      ).some((p) => p.includes("no dev binding block"))
+    ).toBe(true);
+    expect(
+      wranglerBindingProblems(
+        asConfig('{ dev: { ip: "127.0.0.1", port: "8792" } }')
+      ).some((p) => p.includes('"8792"'))
+    ).toBe(true);
     expect(wranglerBindingProblems("name: not a config")).not.toEqual([]);
   });
 
