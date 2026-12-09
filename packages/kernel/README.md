@@ -75,7 +75,7 @@ curl -X POST http://127.0.0.1:8788/sessions/example/reset
 ```
 
 Reset removes only the QuickJS heap; it does not delete notes saved by tools.
-The heap may also be lost after DO eviction, deployment, or a Wrangler restart/code reload.
+The heap may also be lost after DO eviction, deployment, or a local dev server restart/code reload.
 This PoC has no keepalive, idle-retention policy, or heap persistence and recovery.
 Local persistence in DO storage and survival of the QuickJS heap are separate concerns.
 
@@ -130,5 +130,5 @@ pnpm --filter @minpeter/pss-kernel build      # Local cf build including WASM; d
 - This is a **local PoC** without authentication, per-user quotas, or production event logging.
 - These local tests do not validate cloud deployment, automatic eviction, or costs.
 
-References: [Wrangler local development](https://developers.cloudflare.com/workers/local-development/),
+References: [Cloudflare Workers local development](https://developers.cloudflare.com/workers/local-development/),
 [QuickJS Workers example](https://github.com/justjake/quickjs-emscripten/tree/main/examples/cloudflare-workers).
