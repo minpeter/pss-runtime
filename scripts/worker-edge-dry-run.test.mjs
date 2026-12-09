@@ -65,7 +65,9 @@ describe("verify:edge command chain (VAL-WORKER-038)", () => {
       ...workerScripts,
       build: "cf build && cf deploy --prebuilt",
     });
-    expect(problems.some((p) => p.includes("--dry-run"))).toBe(true);
+    expect(problems.some((p) => p.includes("lost the --dry-run flag"))).toBe(
+      true
+    );
   });
 
   it("fails when the worker build drops an egress suppression", () => {
@@ -106,10 +108,10 @@ describe("edge bundle entrypoint (VAL-WORKER-038)", () => {
     expect(entrypointProblems(cloudflareSource)).toEqual([]);
   });
 
-  it("fails when the entrypoint moves", () => {
+  it("fails when the entrypoint moves, even if a comment mentions src/index.ts", () => {
     const moved = cloudflareSource.replace(
       `entrypoint: "${WORKER_ENTRYPOINT}"`,
-      'entrypoint: "src/other.ts"'
+      `// entrypoint: "${WORKER_ENTRYPOINT}"\n      entrypoint: "src/other.ts"`
     );
     expect(entrypointProblems(moved)).not.toEqual([]);
   });
@@ -155,16 +157,24 @@ describe("CI edge-dry-run job reference (VAL-WORKER-038)", () => {
   });
 
   it("fails when a workflow step runs a real deploy", () => {
-    const mutated = workflows.map(({ path, source }) => ({
-      path,
-      source:
-        path === EXTENDED_WORKFLOW_PATH
-          ? source.replace(
-              "run: pnpm verify:edge",
-              'run: pnpm verify:edge\n      - run: wrangler deploy --env=""'
-            )
-          : source,
-    }));
-    expect(edgeJobProblems(mutated)).not.toEqual([]);
+    for (const command of [
+      'wrangler deploy --env=""',
+      "npx wrangler@4 deploy",
+      "cf deploy --secrets-file .dev.vars",
+      "cf versions deploy",
+      "pnpm --filter @minpeter/pss-worker-agent ship:worker",
+    ]) {
+      const mutated = workflows.map(({ path, source }) => ({
+        path,
+        source:
+          path === EXTENDED_WORKFLOW_PATH
+            ? source.replace(
+                "run: pnpm verify:edge",
+                `run: pnpm verify:edge\n      - run: ${command}`
+              )
+            : source,
+      }));
+      expect(edgeJobProblems(mutated), command).not.toEqual([]);
+    }
   });
 });

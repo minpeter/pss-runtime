@@ -14,7 +14,7 @@ pnpm -F "@minpeter/pss-worker-agent" dev    # local
 pnpm -F "@minpeter/pss-worker-agent" ship   # deploy (with --secrets-file .dev.vars)
 ```
 
-After local `dev`, run `ship` again to restore the prod webhook.
+After local `dev`, run `ship` again to restore the prod webhook. Note that `ship` uploads every uncommented key in `.dev.vars` as a production secret, so dev-only keys such as `TELEGRAM_INGRESS_DRY_RUN` and `TELEGRAM_API_BASE_URL` must stay commented out before deploying.
 
 ## Session transport (RFC 0002)
 

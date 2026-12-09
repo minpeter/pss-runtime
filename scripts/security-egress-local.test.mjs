@@ -110,6 +110,20 @@ describe("loopback-only local validation (VAL-SEC-042)", () => {
         )
       ).some((p) => p.includes("dev[1]"))
     ).toBe(true);
+    expect(
+      wranglerBindingProblems(
+        asConfig(
+          '{ "dev": { persist: { path: ".cloudflare/state" }, ip: "127.0.0.1", port: 8792 } }'
+        )
+      )
+    ).toEqual([]);
+    expect(
+      wranglerBindingProblems(
+        asConfig(
+          '(ctx) => ctx.mode === "dev" ? { dev: { ip: "127.0.0.1", port: 8792 } } : { "dev": { persist: { a: 1 }, ip: process.env.HOST, port: Number(process.env.PORT) } }'
+        )
+      ).some((p) => p.includes("<non-literal>"))
+    ).toBe(true);
     expect(wranglerBindingProblems("name: not a config")).not.toEqual([]);
   });
 

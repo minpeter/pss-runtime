@@ -10,9 +10,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { parseWranglerDevBlocks } from "./cf-config-ast.mjs";
 import { OFF_LIMITS_PORTS } from "./governance-runbooks.mjs";
 import { skillFiles } from "./governance-skills.mjs";
-import { parseWranglerDevBlocks } from "./security-egress-local.mjs";
 
 export const CORE_DOCS = ["AGENTS.md", "README.md", "CONTRIBUTING.md"];
 export const WORKER_HEALTH_RUNBOOK = "docs/runbooks/worker-health.md";
@@ -72,7 +72,7 @@ export function canonicalFacts(root = ".") {
   const workerPkg = readJson(root, WORKER_PACKAGE);
   const wranglerDev = parseWranglerDevBlocks(
     readFileSync(join(root, WRANGLER_CONFIG), "utf8")
-  )?.[0];
+  ).blocks?.[0];
   const ci = parseYaml(readFileSync(join(root, CI_WORKFLOW), "utf8"));
   return {
     nodeMin: Number(PINNED_NODE.exec(pkg.engines?.node ?? "")?.[1]),

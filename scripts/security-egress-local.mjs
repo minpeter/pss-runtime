@@ -4,6 +4,8 @@
 // clock. Split from security-egress.mjs to stay under the 250 pure-LOC
 // ceiling (scripts/file-size.test.mjs).
 
+import { parseWranglerDevBlocks } from "./cf-config-ast.mjs";
+
 export const EXAMPLE_ENV_FILES = [
   ".env.example",
   "apps/worker-agent/.dev.vars.example",
@@ -100,41 +102,18 @@ function isLoopbackHost(host) {
 
 function devBindingProblems(label, dev) {
   const problems = [];
-  if (
-    dev.ip !== undefined &&
-    dev.ip !== "127.0.0.1" &&
-    dev.ip !== "localhost"
-  ) {
+  if (dev.invalid) {
+    return [`${label} must be an object literal`];
+  }
+  if (dev.hasIp && dev.ip !== "127.0.0.1" && dev.ip !== "localhost") {
     problems.push(`${label} binds dev.ip ${dev.ip}; only 127.0.0.1 is allowed`);
   }
-  if (dev.port !== undefined && dev.port !== WORKER_LOOPBACK_PORT) {
+  if (dev.hasPort && dev.port !== WORKER_LOOPBACK_PORT) {
     problems.push(
       `${label} binds dev.port ${dev.port}; only ${WORKER_LOOPBACK_PORT} is allowed`
     );
   }
   return problems;
-}
-
-const DEFINE_WRANGLER_CONFIG = /\bdefineWranglerConfig\s*\(/;
-const DEV_BLOCK = /\bdev\s*:\s*\{([^}]*)\}/g;
-const DEV_IP_PROP = /\bip\s*:\s*["']([^"']+)["']/;
-const DEV_PORT_PROP = /\bport\s*:\s*(\d+)/;
-
-export function parseWranglerDevBlocks(source) {
-  if (!DEFINE_WRANGLER_CONFIG.test(source)) {
-    return null;
-  }
-  const blocks = [];
-  for (const match of source.matchAll(DEV_BLOCK)) {
-    const body = match[1];
-    const ip = DEV_IP_PROP.exec(body)?.[1];
-    const portMatch = DEV_PORT_PROP.exec(body);
-    blocks.push({
-      ip,
-      port: portMatch ? Number(portMatch[1]) : undefined,
-    });
-  }
-  return blocks;
 }
 
 export function wranglerBindingProblems(source) {
@@ -144,15 +123,12 @@ export function wranglerBindingProblems(source) {
       `${WRANGLER_CONFIG_PATH} binds ${NON_LOOPBACK_ADDR}; loopback only`
     );
   }
-  const blocks = parseWranglerDevBlocks(source);
-  if (blocks === null) {
-    return [
-      ...problems,
-      `${WRANGLER_CONFIG_PATH} parse error: missing defineWranglerConfig(...)`,
-    ];
+  const { blocks, error } = parseWranglerDevBlocks(source);
+  if (error) {
+    return [...problems, `${WRANGLER_CONFIG_PATH} parse error: ${error}`];
   }
   const [dev, ...rest] = blocks;
-  if (!dev) {
+  if (!dev || dev.invalid) {
     problems.push(`${WRANGLER_CONFIG_PATH} has no dev binding block`);
     return problems;
   }

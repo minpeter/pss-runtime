@@ -199,5 +199,8 @@ describe("governance: runbooks are secret-free and locally executable (VAL-GOV-0
     expect(productionMutationHits("wrangler deploy --env prod")).not.toEqual(
       []
     );
+    expect(
+      productionMutationHits("cf deploy --secrets-file .dev.vars")
+    ).not.toEqual([]);
   });
 });

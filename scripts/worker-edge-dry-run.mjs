@@ -12,6 +12,7 @@
 // real deploy stays in the separate manual `ship:worker` script, never in CI.
 
 import { readFileSync } from "node:fs";
+import { parseCloudflareEntrypoints } from "./cf-config-ast.mjs";
 import { parseWorkflowDocs } from "./workflow-docs.mjs";
 
 export const ROOT_PACKAGE_JSON = "package.json";
@@ -34,9 +35,9 @@ export const WORKER_ENTRYPOINT = "src/index.ts";
 export const EDGE_DRY_RUN_JOB = "edge-dry-run";
 
 const DRY_RUN_FLAG = "--dry-run";
-const DEPLOY_PATTERN = /\b(?:cf|wrangler)\s+deploy\b/;
-const DEFINE_CONFIG_PATTERN = /\bdefineConfig\s*\(/;
-const ENTRYPOINT_PATTERN = /\bentrypoint\s*:\s*["']([^"']+)["']/;
+const DEPLOY_PATTERN = /\b(?:cf(?:\s+versions)?|wrangler(?:@\S+)?)\s+deploy\b/;
+const WORKFLOW_DEPLOY_PATTERN =
+  /\b(?:(?:cf(?:\s+versions)?|wrangler(?:@\S+)?)\s+deploy|ship:worker)\b/;
 const SECRET_REF_PATTERN = /secrets\./;
 const VERIFY_EDGE_TOKEN = "verify:edge";
 
@@ -92,18 +93,21 @@ export function verifyEdgeScriptProblems(rootScripts, workerScripts) {
 // --- The bundled entrypoint -------------------------------------------------
 
 export function entrypointProblems(source) {
-  if (!DEFINE_CONFIG_PATTERN.test(source)) {
+  const { entrypoints, error } = parseCloudflareEntrypoints(source);
+  if (error) {
+    return [`${CLOUDFLARE_CONFIG_PATH} parse error: ${error}`];
+  }
+  if (entrypoints.length === 0) {
     return [
-      `${CLOUDFLARE_CONFIG_PATH} parse error: missing defineConfig(...) export`,
+      `${CLOUDFLARE_CONFIG_PATH} defines no worker config with "entrypoint" ${WORKER_ENTRYPOINT}`,
     ];
   }
-  const match = ENTRYPOINT_PATTERN.exec(source);
-  const entrypoint = match?.[1];
-  return entrypoint === WORKER_ENTRYPOINT
-    ? []
-    : [
-        `${CLOUDFLARE_CONFIG_PATH} "entrypoint" must bundle ${WORKER_ENTRYPOINT}, found "${entrypoint}"`,
-      ];
+  return entrypoints
+    .filter((entrypoint) => entrypoint !== WORKER_ENTRYPOINT)
+    .map(
+      (entrypoint) =>
+        `${CLOUDFLARE_CONFIG_PATH} "entrypoint" must bundle ${WORKER_ENTRYPOINT}, found "${entrypoint}"`
+    );
 }
 
 // --- The CI reference --------------------------------------------------------
@@ -133,9 +137,9 @@ function scanWorkflowRuns(workflows, problems) {
         if (run.includes(VERIFY_EDGE_TOKEN)) {
           invocations.push({ path, jobName, job, run });
         }
-        if (DEPLOY_PATTERN.test(run) && !run.includes(DRY_RUN_FLAG)) {
+        if (WORKFLOW_DEPLOY_PATTERN.test(run) && !run.includes(DRY_RUN_FLAG)) {
           problems.push(
-            `${path} job "${jobName}" runs a real wrangler deploy; CI must never deploy`
+            `${path} job "${jobName}" runs a real deploy; CI must never deploy`
           );
         }
       }
