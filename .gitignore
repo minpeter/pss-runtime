@@ -14,6 +14,7 @@ AGENTS.md
 .artifacts
 packages/*/.turbo
 .wrangler
+.cloudflare
 .husky/_/
 
 # Analysis reports (Knip/jscpd/drift/bundle budgets/test timing/flaky) are

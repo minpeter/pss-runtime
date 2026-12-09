@@ -58,6 +58,13 @@ allowBuilds:
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@minpeter/opensearch@0.1.3'
+  - 'cf@1.0.0'
+  - '@cloudflare/config@1.0.0'
+  - '@cloudflare/runtime-types@1.0.0'
+  - '@cloudflare/build-output-utils@1.0.0'
+  - '@cloudflare/vitest-plugin@1.11.1'
+  - 'miniflare@5.20261207.0'
+  - 'miniflare@5.20261207.1'
   - typescript
   - '@typescript/*'
   - rolldown-plugin-dts
@@ -65,6 +72,13 @@ minimumReleaseAgeExclude:
 
 const EXPECTED_EXCLUDES = [
   "@minpeter/opensearch@0.1.3",
+  "cf@1.0.0",
+  "@cloudflare/config@1.0.0",
+  "@cloudflare/runtime-types@1.0.0",
+  "@cloudflare/build-output-utils@1.0.0",
+  "@cloudflare/vitest-plugin@1.11.1",
+  "miniflare@5.20261207.0",
+  "miniflare@5.20261207.1",
   "typescript",
   "@typescript/*",
   "rolldown-plugin-dts",

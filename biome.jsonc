@@ -15,6 +15,7 @@
       "!!**/coverage",
       "!!**/.turbo",
       "!!**/.wrangler",
+      "!!**/.cloudflare",
       "!!**/.artifacts",
       "!!**/.husky",
       "!!**/.omo",

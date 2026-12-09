@@ -33,7 +33,7 @@ pnpm --filter @minpeter/pss-kernel demo
 
 The default address is `http://127.0.0.1:8788`; on a LAN, connect with an address such as `http://10.10.10.10:8788`.
 For a different port, use `pnpm --filter @minpeter/pss-kernel demo http://127.0.0.1:8787`.
-`dev` runs `wrangler dev --local --ip 0.0.0.0 --port 8788`. Other devices on the same LAN can
+`dev` runs `cf dev -- --ip 0.0.0.0 --port 8788`. Other devices on the same LAN can
 connect through the host's LAN IP. It does not use remote resources or deployment.
 The root route (`/`) returns API information as JSON. There is no web UI for entering code in a browser.
 
@@ -75,7 +75,7 @@ curl -X POST http://127.0.0.1:8788/sessions/example/reset
 ```
 
 Reset removes only the QuickJS heap; it does not delete notes saved by tools.
-The heap may also be lost after DO eviction, deployment, or a Wrangler restart/code reload.
+The heap may also be lost after DO eviction, deployment, or a local dev server restart/code reload.
 This PoC has no keepalive, idle-retention policy, or heap persistence and recovery.
 Local persistence in DO storage and survival of the QuickJS heap are separate concerns.
 
@@ -106,10 +106,10 @@ Writes from tools that already ran are not rolled back. Invalid HTTP input retur
 ## Validation
 
 ```sh
-pnpm --filter @minpeter/pss-kernel test       # Real Wrangler/workerd HTTP integration tests
+pnpm --filter @minpeter/pss-kernel test       # Real workerd integration tests via @cloudflare/vitest-plugin
 pnpm --filter @minpeter/pss-kernel typecheck
 pnpm --filter @minpeter/pss-kernel lint
-pnpm --filter @minpeter/pss-kernel build      # Bundle dry run including WASM; does not deploy to the cloud
+pnpm --filter @minpeter/pss-kernel build      # Local cf build including WASM; does not deploy to the cloud
 ```
 
 ## Scope
@@ -130,5 +130,5 @@ pnpm --filter @minpeter/pss-kernel build      # Bundle dry run including WASM; d
 - This is a **local PoC** without authentication, per-user quotas, or production event logging.
 - These local tests do not validate cloud deployment, automatic eviction, or costs.
 
-References: [Wrangler local development](https://developers.cloudflare.com/workers/local-development/),
+References: [Cloudflare Workers local development](https://developers.cloudflare.com/workers/local-development/),
 [QuickJS Workers example](https://github.com/justjake/quickjs-emscripten/tree/main/examples/cloudflare-workers).

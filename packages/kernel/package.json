@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --local --ip 0.0.0.0 --port 8788",
+    "dev": "cf dev -- --ip 0.0.0.0 --port 8788",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "ultracite check .",
-    "build": "wrangler deploy --dry-run --outdir dist",
+    "build": "cf build",
     "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
@@ -17,7 +17,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.1",
     "@cloudflare/workers-types": "5.20261121.1",
+    "cf": "^1.0.0",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12",
     "wrangler": "^4.166.0"
