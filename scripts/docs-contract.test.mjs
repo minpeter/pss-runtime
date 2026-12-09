@@ -26,7 +26,7 @@ const FACTS = {
   worker: {
     host: "127.0.0.1",
     port: 8792,
-    devWorker: "wrangler dev -e dev",
+    devWorker: "cf dev --mode dev",
     predev: "pnpm -F @minpeter/pss-runtime build",
   },
 };
@@ -49,7 +49,7 @@ describe("docs agreement (VAL-CROSS-002)", () => {
     expect(facts.installRuns).toContain("pnpm install --frozen-lockfile");
     expect(facts.worker.host).toBe(WORKER_HOST);
     expect(facts.worker.port).toBe(WORKER_PORT);
-    expect(facts.worker.devWorker).toBe("wrangler dev -e dev");
+    expect(facts.worker.devWorker).toBe("cf dev --mode dev");
     expect(facts.worker.predev).toContain("@minpeter/pss-runtime build");
   });
 

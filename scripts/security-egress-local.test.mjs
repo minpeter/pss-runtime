@@ -84,36 +84,33 @@ describe("example env placeholders (VAL-SEC-041)", () => {
 });
 
 describe("loopback-only local validation (VAL-SEC-042)", () => {
-  it("wrangler.jsonc dev binding is 127.0.0.1/8792", () => {
+  it("wrangler.config.ts dev binding is 127.0.0.1/8792", () => {
     expect(
       wranglerBindingProblems(readFileSync(WRANGLER_CONFIG_PATH, "utf8"))
     ).toEqual([]);
   });
 
-  it("fails on a non-loopback ip, a different port, or an env override", () => {
-    const base = {
-      name: "w",
-      main: "src/index.ts",
-      dev: { ip: "127.0.0.1", port: 8792 },
-    };
-    const asJsonc = (config) =>
-      `${JSON.stringify(config, null, 2)}\n// comment\n`;
+  it("fails on a non-loopback ip, a different port, or a mode override", () => {
+    const asConfig = (body) =>
+      `import { defineWranglerConfig } from "wrangler/experimental-config";\nexport default defineWranglerConfig(${body});\n`;
     expect(
       wranglerBindingProblems(
-        asJsonc({ ...base, dev: { ip: NON_LOOPBACK_IP, port: 8792 } })
+        asConfig(`{ dev: { ip: "${NON_LOOPBACK_IP}", port: 8792 } }`)
       ).some((p) => p.includes(NON_LOOPBACK_IP))
     ).toBe(true);
     expect(
       wranglerBindingProblems(
-        asJsonc({ ...base, dev: { ip: "127.0.0.1", port: 8788 } })
+        asConfig('{ dev: { ip: "127.0.0.1", port: 8788 } }')
       ).some((p) => p.includes("8788"))
     ).toBe(true);
     expect(
       wranglerBindingProblems(
-        asJsonc({ ...base, env: { dev: { dev: { port: 3000 } } } })
-      ).some((p) => p.includes("env.dev.dev"))
+        asConfig(
+          '(ctx) => ctx.mode === "dev" ? { dev: { ip: "127.0.0.1", port: 8792 } } : { dev: { port: 3000 } }'
+        )
+      ).some((p) => p.includes("dev[1]"))
     ).toBe(true);
-    expect(wranglerBindingProblems("name: not json")).not.toEqual([]);
+    expect(wranglerBindingProblems("name: not a config")).not.toEqual([]);
   });
 
   it("no script binds a non-loopback address or another port", () => {

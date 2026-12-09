@@ -1,4 +1,4 @@
-# pnpm ship → wrangler secret bulk .dev.vars (whole file)
+# pnpm ship → cf deploy --secrets-file .dev.vars (whole file)
 AI_API_KEY=...
 AI_BASE_URL=https://apis.opengateway.ai/v1
 AI_MODEL=minimax/MiniMax-M3

@@ -26,7 +26,8 @@ const WORKER_AGENT_TARGET = /worker-agent\.md$/;
 // (VAL-GOV-050), each classified per line against deferral wording.
 const CONTROL_TERMS =
   /branch protection|secret scan|analytics|sentry|pagerduty|progressive rollout|rollback|monitoring/i;
-const DISRUPTIVE_TERMS = /npm publish|wrangler deploy|production|telegram/i;
+const DISRUPTIVE_TERMS =
+  /npm publish|(?:cf|wrangler) deploy|production|telegram/i;
 const DEFERRAL_MARKER =
   /\b(?:deferred|external|out of scope|out-of-scope|not configured|cannot be verified|never|do not|don't|must not|forbidden|planned|advisory)\b/i;
 

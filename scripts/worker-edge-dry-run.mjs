@@ -4,37 +4,39 @@
 //
 // The contract: root `verify:edge` is exactly
 // `pnpm --filter @minpeter/pss-worker-agent build`; the package `prebuild`
-// builds the runtime first and `build` is a `wrangler deploy --dry-run
-// --env=""` with the wrangler banner (update check) and metrics disabled —
-// a local bundle of src/index.ts for the real edge runtime that needs no
-// credentials, performs zero egress, never deploys, and is the exact
-// command extended-verification.yml's edge-dry-run job runs. The real
-// deploy stays in the separate manual `ship:worker` script, never in CI.
+// builds the runtime first and `build` is `cf build && cf deploy --prebuilt
+// --dry-run` with `cf` telemetry, the wrangler banner (update check), and
+// wrangler metrics disabled — a local bundle of src/index.ts for the real edge
+// runtime that needs no credentials, performs zero egress, never deploys, and
+// is the exact command extended-verification.yml's edge-dry-run job runs. The
+// real deploy stays in the separate manual `ship:worker` script, never in CI.
 
 import { readFileSync } from "node:fs";
-import { parseJsonc } from "./jsonc.mjs";
 import { parseWorkflowDocs } from "./workflow-docs.mjs";
 
 export const ROOT_PACKAGE_JSON = "package.json";
 export const WORKER_PACKAGE_JSON = "apps/worker-agent/package.json";
-export const WRANGLER_CONFIG_PATH = "apps/worker-agent/wrangler.jsonc";
+export const CLOUDFLARE_CONFIG_PATH = "apps/worker-agent/cloudflare.config.ts";
 export const EXTENDED_WORKFLOW_PATH =
   ".github/workflows/extended-verification.yml";
 
 export const VERIFY_EDGE_COMMAND =
   "pnpm --filter @minpeter/pss-worker-agent build";
-// WRANGLER_HIDE_BANNER suppresses the banner's npm-registry update check
-// (whose "update available" line also breaks byte-identical output) and
-// WRANGLER_SEND_METRICS opts out of wrangler telemetry, so the dry-run
-// build observes zero egress on any machine state.
+// CF_SEND_TELEMETRY opts out of cf telemetry, WRANGLER_HIDE_BANNER suppresses
+// the banner's npm-registry update check (whose "update available" line also
+// breaks byte-identical output), and WRANGLER_SEND_METRICS opts out of
+// wrangler telemetry, so the dry-run build observes zero egress on any machine
+// state.
 export const WORKER_BUILD_COMMAND =
-  'WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --env=""';
+  "CF_SEND_TELEMETRY=false WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false cf build && CF_SEND_TELEMETRY=false WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false cf deploy --prebuilt --dry-run";
 export const RUNTIME_BUILD_TOKEN = "@minpeter/pss-runtime build";
 export const WORKER_ENTRYPOINT = "src/index.ts";
 export const EDGE_DRY_RUN_JOB = "edge-dry-run";
 
 const DRY_RUN_FLAG = "--dry-run";
-const DEPLOY_PATTERN = /wrangler\s+deploy/;
+const DEPLOY_PATTERN = /\b(?:cf|wrangler)\s+deploy\b/;
+const DEFINE_CONFIG_PATTERN = /\bdefineConfig\s*\(/;
+const ENTRYPOINT_PATTERN = /\bentrypoint\s*:\s*["']([^"']+)["']/;
 const SECRET_REF_PATTERN = /secrets\./;
 const VERIFY_EDGE_TOKEN = "verify:edge";
 
@@ -63,6 +65,7 @@ export function verifyEdgeScriptProblems(rootScripts, workerScripts) {
     );
   }
   for (const suppression of [
+    "CF_SEND_TELEMETRY=false",
     "WRANGLER_HIDE_BANNER=true",
     "WRANGLER_SEND_METRICS=false",
   ]) {
@@ -89,16 +92,17 @@ export function verifyEdgeScriptProblems(rootScripts, workerScripts) {
 // --- The bundled entrypoint -------------------------------------------------
 
 export function entrypointProblems(source) {
-  let config;
-  try {
-    config = parseJsonc(source);
-  } catch (error) {
-    return [`${WRANGLER_CONFIG_PATH} parse error: ${error.message}`];
+  if (!DEFINE_CONFIG_PATTERN.test(source)) {
+    return [
+      `${CLOUDFLARE_CONFIG_PATH} parse error: missing defineConfig(...) export`,
+    ];
   }
-  return config?.main === WORKER_ENTRYPOINT
+  const match = ENTRYPOINT_PATTERN.exec(source);
+  const entrypoint = match?.[1];
+  return entrypoint === WORKER_ENTRYPOINT
     ? []
     : [
-        `${WRANGLER_CONFIG_PATH} "main" must bundle ${WORKER_ENTRYPOINT}, found "${config?.main}"`,
+        `${CLOUDFLARE_CONFIG_PATH} "entrypoint" must bundle ${WORKER_ENTRYPOINT}, found "${entrypoint}"`,
       ];
 }
 

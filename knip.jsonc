@@ -9,7 +9,9 @@
       "entry": ["scripts/**/*.{mjs,mts}", "script/**/*.mjs"],
       "project": ["scripts/**", "script/**"]
     },
-    "apps/*": {},
+    "apps/*": {
+      "entry": ["cloudflare.config.ts", "wrangler.config.ts"]
+    },
     // allowlist[cloudflare-runtime-module]: Workers provides cloudflare:workers
     // at runtime; Knip 6.34.0 reports its scheme as the package cloudflare.
     "packages/*": {

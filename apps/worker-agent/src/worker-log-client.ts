@@ -2,12 +2,12 @@ import { EvlogError, initLogger, log } from "evlog";
 
 let initialized = false;
 
-/** Pretty tree under local wrangler; production keeps object dumps for CF logs. */
+/** Pretty tree under local dev; production keeps object dumps for CF logs. */
 function shouldPrettyPrint(environment?: string): boolean {
   const envName =
     environment ??
     (typeof process === "undefined" ? undefined : process.env.ENVIRONMENT);
-  // workerd sets NODE_ENV=production under `wrangler dev` too.
+  // workerd sets NODE_ENV=production under `cf dev` too.
   return envName !== "production";
 }
 

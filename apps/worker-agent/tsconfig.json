@@ -28,6 +28,8 @@
     }
   },
   "include": [
+    "cloudflare.config.ts",
+    "wrangler.config.ts",
     "src/**/*.ts",
     "scripts/**/*.ts",
     "types/**/*.d.ts",

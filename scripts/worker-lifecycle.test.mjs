@@ -10,11 +10,11 @@ import {
   workerScriptProblems,
 } from "./worker-lifecycle.mjs";
 
-// Worker Wrangler lifecycle invariants (VAL-WORKER-034/035/037): the
-// validation startup contract is an explicit runtime build followed by
-// `dev:worker` (`wrangler dev -e dev`), and the worker-health runbook
-// documents the ss/lsof listener-diff, bounded-readiness, and teardown
-// evidence procedure. Static over committed files; negative cases mandatory.
+// Worker dev lifecycle invariants (VAL-WORKER-034/035/037): the validation
+// startup contract is an explicit runtime build followed by `dev:worker`
+// (`cf dev --mode dev`), and the worker-health runbook documents the ss/lsof
+// listener-diff, bounded-readiness, and teardown evidence procedure. Static
+// over committed files; negative cases mandatory.
 
 const realScripts = readJson(WORKER_PACKAGE_JSON).scripts;
 
@@ -26,7 +26,7 @@ describe("worker lifecycle package scripts (VAL-WORKER-034)", () => {
     expect(workerScriptProblems(realScripts)).toEqual([]);
   });
 
-  it("pins dev:worker to the exact wrangler dev command", () => {
+  it("pins dev:worker to the exact cf dev command", () => {
     expect(realScripts["dev:worker"]).toBe(DEV_WORKER_COMMAND);
   });
 
