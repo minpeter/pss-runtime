@@ -13,6 +13,7 @@
     // allowlist[cloudflare-runtime-module]: Workers provides cloudflare:workers
     // at runtime; Knip 6.34.0 reports its scheme as the package cloudflare.
     "packages/*": {
+      "entry": ["src/index.ts", "cloudflare.config.ts", "wrangler.config.ts"],
       "ignoreDependencies": ["cloudflare"]
     },
     "extensions/*": {},
@@ -37,6 +38,7 @@
     "**/dist/**",
     "**/node_modules/**",
     "**/.wrangler/**",
+    "**/.cloudflare/**",
     "**/.turbo/**",
     "**/coverage/**",
     "experimental/nextjs-bench/results/**",

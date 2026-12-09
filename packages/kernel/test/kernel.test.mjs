@@ -1,27 +1,12 @@
-import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { unstable_dev } from "wrangler";
+import { exports } from "cloudflare:workers";
+import { expect, test } from "vitest";
 
-let worker;
-
-beforeAll(async () => {
-  worker = await unstable_dev("src/index.ts", {
-    config: "wrangler.jsonc",
-    local: true,
-    port: 0,
-    inspectorPort: 0,
-    persist: false,
-    logLevel: "error",
-    experimental: { disableExperimentalWarning: true },
-  });
-});
-
-afterAll(async () => {
-  await worker?.stop();
-});
+function request(path, init) {
+  return exports.default.fetch(new URL(path, "http://example.com"), init);
+}
 
 function execute(session, code) {
-  return worker.fetch(`/sessions/${session}/eval`, {
+  return request(`/sessions/${session}/eval`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ code }),
@@ -31,7 +16,7 @@ function execute(session, code) {
 test("serves a landing response at the root route", async () => {
   // Given: the local Worker is running.
   // When: a browser requests the base URL.
-  const response = await worker.fetch("/");
+  const response = await request("/");
   const body = await response.json();
   // Then: the PoC advertises its available endpoints instead of returning 404.
   expect(response.status).toBe(200);
@@ -43,7 +28,7 @@ test("serves a landing response at the root route", async () => {
 
 test("composes dependent async tool calls in one eval request", async () => {
   // Given: a new session and one model-generated program.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   const code = `(async () => {
     const products = await tools.catalog.search({ query: "keyboard" });
     const quotes = await Promise.all(products.map(product =>
@@ -77,7 +62,7 @@ test("composes dependent async tool calls in one eval request", async () => {
 
 test("retains global lexical bindings between cells", async () => {
   // Given: declarations evaluated in a live session.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   const first = await execute(
     session,
     "const base = 40; let offset = 2; var runs = 1;"
@@ -96,16 +81,18 @@ test("retains global lexical bindings between cells", async () => {
 
 test("isolates kernel variables between session identities", async () => {
   // Given: one session holds a variable.
-  await (await execute(randomUUID(), "globalThis.secret = 42")).json();
+  await (await execute(crypto.randomUUID(), "globalThis.secret = 42")).json();
   // When: a different session reads that name.
-  const result = await (await execute(randomUUID(), "typeof secret")).json();
+  const result = await (
+    await execute(crypto.randomUUID(), "typeof secret")
+  ).json();
   // Then: the other context cannot see it.
   expect(result).toMatchObject({ status: "ok", result: "undefined" });
 });
 
 test("resets the heap without deleting durable tool data", async () => {
   // Given: a session has volatile state and a saved note.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   const before = await (
     await execute(
       session,
@@ -114,7 +101,7 @@ test("resets the heap without deleting durable tool data", async () => {
   ).json();
   // When: the context is explicitly reset.
   const reset = await (
-    await worker.fetch(`/sessions/${session}/reset`, {
+    await request(`/sessions/${session}/reset`, {
       method: "POST",
     })
   ).json();
@@ -134,7 +121,7 @@ test("resets the heap without deleting durable tool data", async () => {
 
 test("settles a guest promise without host tool calls", async () => {
   // Given: no host operations are pending.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   // When: the script returns an already-resolved promise.
   const result = await (await execute(session, "Promise.resolve(42)")).json();
   // Then: the guest job queue is pumped and completes.
@@ -143,7 +130,7 @@ test("settles a guest promise without host tool calls", async () => {
 
 test("returns a tool error and resets the failed context", async () => {
   // Given: a valid session with a previously created global.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   await (await execute(session, "var previous = 42")).json();
   // When: a host tool rejects an unknown SKU.
   const result = await (
@@ -165,7 +152,7 @@ test("returns a tool error and resets the failed context", async () => {
 
 test("lets guest code catch a rejected host tool promise", async () => {
   // Given: a program with explicit error handling.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   // When: the tool rejects and the guest catches it.
   const result = await (
     await execute(
@@ -189,7 +176,7 @@ test.each([
   ["invalid syntax", "const ="],
 ])("bounds %s and permits a fresh next execution", async (_label, code) => {
   // Given: a new session and code that cannot finish normally.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   // When: that program is evaluated.
   const result = await (await execute(session, code)).json();
   // Then: the failed VM is reset, rather than hanging the session.
@@ -202,8 +189,8 @@ test.each([
 
 test("enforces the documented synchronous loop boundary", async () => {
   // Given: this loop polls twice per iteration in pinned QuickJS 0.32 (~5M iterations).
-  const below = randomUUID();
-  const above = randomUUID();
+  const below = crypto.randomUUID();
+  const above = crypto.randomUUID();
   // When: both programs run through real QuickJS/WASM over HTTP.
   const accepted = await (
     await execute(below, "for (var i=0;i<4900000;i++) {} i")
@@ -230,7 +217,7 @@ test("enforces the documented synchronous loop boundary", async () => {
 
 test("does not expose host process, filesystem, or network globals", async () => {
   // Given: an empty guest context.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   // When: code checks host-only capabilities.
   const result = await (
     await execute(
@@ -247,7 +234,7 @@ test("does not expose host process, filesystem, or network globals", async () =>
 
 test("rejects invalid eval input before touching the kernel", async () => {
   // Given: an HTTP caller with invalid code input.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   // When: non-string code is submitted.
   const response = await execute(session, 123);
   await response.json();
@@ -257,7 +244,7 @@ test("rejects invalid eval input before touching the kernel", async () => {
 
 test("rejects new tool calls while serializing a completed result", async () => {
   // Given: a result serializer tries to start a new host operation.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   const code =
     '({toJSON(){tools.notes.save({key:"late",value:42});return "done";}})';
   // When: the completed result crosses the JSON boundary.
@@ -272,7 +259,7 @@ test("rejects new tool calls while serializing a completed result", async () => 
 
 test("serializes overlapping cells while async host tools are running", async () => {
   // Given: both cells increment a shared value across a real async storage call.
-  const session = randomUUID();
+  const session = crypto.randomUUID();
   await (await execute(session, "var counter=0")).json();
   const code =
     '(async()=>{const before=counter; await tools.notes.save({key:"counter",value:before+1}); counter=before+1; return counter;})()';
