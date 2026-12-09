@@ -17,7 +17,7 @@ export const WORKER_HEALTH_RUNBOOK = "docs/runbooks/worker-health.md";
 
 // The exact local dev-server command validators invoke after building the
 // runtime explicitly.
-export const DEV_WORKER_COMMAND = "wrangler dev -e dev";
+export const DEV_WORKER_COMMAND = "cf dev --mode dev";
 const RUNTIME_BUILD_TOKEN = "@minpeter/pss-runtime build";
 
 // Script keys the startup contract depends on; all four must exist as
@@ -89,7 +89,7 @@ const EVIDENCE_MARKERS = [
   [/\/healthz/, "the /healthz readiness probe"],
   [/within \d+ seconds/, "a bounded readiness budget"],
   [/\bSIGTERM\b/, "the teardown signal procedure"],
-  [/\.wrangler/, "the ignored working-artifacts rule"],
+  [/\.cloudflare/, "the ignored working-artifacts rule"],
 ];
 
 export function runbookEvidenceProblems(text) {

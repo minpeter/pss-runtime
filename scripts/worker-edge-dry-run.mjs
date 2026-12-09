@@ -4,37 +4,40 @@
 //
 // The contract: root `verify:edge` is exactly
 // `pnpm --filter @minpeter/pss-worker-agent build`; the package `prebuild`
-// builds the runtime first and `build` is a `wrangler deploy --dry-run
-// --env=""` with the wrangler banner (update check) and metrics disabled —
-// a local bundle of src/index.ts for the real edge runtime that needs no
-// credentials, performs zero egress, never deploys, and is the exact
-// command extended-verification.yml's edge-dry-run job runs. The real
-// deploy stays in the separate manual `ship:worker` script, never in CI.
+// builds the runtime first and `build` is `cf build && cf deploy --prebuilt
+// --dry-run` with `cf` telemetry, the wrangler banner (update check), and
+// wrangler metrics disabled — a local bundle of src/index.ts for the real edge
+// runtime that needs no credentials, performs zero egress, never deploys, and
+// is the exact command extended-verification.yml's edge-dry-run job runs. The
+// real deploy stays in the separate manual `ship:worker` script, never in CI.
 
 import { readFileSync } from "node:fs";
-import { parseJsonc } from "./jsonc.mjs";
+import { parseCloudflareEntrypoints } from "./cf-config-ast.mjs";
 import { parseWorkflowDocs } from "./workflow-docs.mjs";
 
 export const ROOT_PACKAGE_JSON = "package.json";
 export const WORKER_PACKAGE_JSON = "apps/worker-agent/package.json";
-export const WRANGLER_CONFIG_PATH = "apps/worker-agent/wrangler.jsonc";
+export const CLOUDFLARE_CONFIG_PATH = "apps/worker-agent/cloudflare.config.ts";
 export const EXTENDED_WORKFLOW_PATH =
   ".github/workflows/extended-verification.yml";
 
 export const VERIFY_EDGE_COMMAND =
   "pnpm --filter @minpeter/pss-worker-agent build";
-// WRANGLER_HIDE_BANNER suppresses the banner's npm-registry update check
-// (whose "update available" line also breaks byte-identical output) and
-// WRANGLER_SEND_METRICS opts out of wrangler telemetry, so the dry-run
-// build observes zero egress on any machine state.
+// CF_SEND_TELEMETRY opts out of cf telemetry, WRANGLER_HIDE_BANNER suppresses
+// the banner's npm-registry update check (whose "update available" line also
+// breaks byte-identical output), and WRANGLER_SEND_METRICS opts out of
+// wrangler telemetry, so the dry-run build observes zero egress on any machine
+// state.
 export const WORKER_BUILD_COMMAND =
-  'WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --env=""';
+  "CF_SEND_TELEMETRY=false WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false cf build && CF_SEND_TELEMETRY=false WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false cf deploy --prebuilt --dry-run";
 export const RUNTIME_BUILD_TOKEN = "@minpeter/pss-runtime build";
 export const WORKER_ENTRYPOINT = "src/index.ts";
 export const EDGE_DRY_RUN_JOB = "edge-dry-run";
 
 const DRY_RUN_FLAG = "--dry-run";
-const DEPLOY_PATTERN = /wrangler\s+deploy/;
+const DEPLOY_PATTERN = /\b(?:cf(?:\s+versions)?|wrangler(?:@\S+)?)\s+deploy\b/;
+const SHIP_WORKER_PATTERN = /\bship:worker\b/;
+const COMMAND_SEPARATOR = /[\n;&|]+/;
 const SECRET_REF_PATTERN = /secrets\./;
 const VERIFY_EDGE_TOKEN = "verify:edge";
 
@@ -63,6 +66,7 @@ export function verifyEdgeScriptProblems(rootScripts, workerScripts) {
     );
   }
   for (const suppression of [
+    "CF_SEND_TELEMETRY=false",
     "WRANGLER_HIDE_BANNER=true",
     "WRANGLER_SEND_METRICS=false",
   ]) {
@@ -89,17 +93,21 @@ export function verifyEdgeScriptProblems(rootScripts, workerScripts) {
 // --- The bundled entrypoint -------------------------------------------------
 
 export function entrypointProblems(source) {
-  let config;
-  try {
-    config = parseJsonc(source);
-  } catch (error) {
-    return [`${WRANGLER_CONFIG_PATH} parse error: ${error.message}`];
+  const { entrypoints, error } = parseCloudflareEntrypoints(source);
+  if (error) {
+    return [`${CLOUDFLARE_CONFIG_PATH} parse error: ${error}`];
   }
-  return config?.main === WORKER_ENTRYPOINT
-    ? []
-    : [
-        `${WRANGLER_CONFIG_PATH} "main" must bundle ${WORKER_ENTRYPOINT}, found "${config?.main}"`,
-      ];
+  if (entrypoints.length === 0) {
+    return [
+      `${CLOUDFLARE_CONFIG_PATH} defines no worker config with "entrypoint" ${WORKER_ENTRYPOINT}`,
+    ];
+  }
+  return entrypoints
+    .filter((entrypoint) => entrypoint !== WORKER_ENTRYPOINT)
+    .map(
+      (entrypoint) =>
+        `${CLOUDFLARE_CONFIG_PATH} "entrypoint" must bundle ${WORKER_ENTRYPOINT}, found "${entrypoint}"`
+    );
 }
 
 // --- The CI reference --------------------------------------------------------
@@ -121,6 +129,15 @@ function jobReferencesSecrets(job) {
   return envBlocks.some((env) => SECRET_REF_PATTERN.test(JSON.stringify(env)));
 }
 
+function hasRealDeployCommand(run) {
+  return run.split(COMMAND_SEPARATOR).some((segment) => {
+    if (SHIP_WORKER_PATTERN.test(segment)) {
+      return true;
+    }
+    return DEPLOY_PATTERN.test(segment) && !segment.includes(DRY_RUN_FLAG);
+  });
+}
+
 function scanWorkflowRuns(workflows, problems) {
   const invocations = [];
   for (const { path, doc } of parseWorkflowDocs(workflows, problems)) {
@@ -129,9 +146,9 @@ function scanWorkflowRuns(workflows, problems) {
         if (run.includes(VERIFY_EDGE_TOKEN)) {
           invocations.push({ path, jobName, job, run });
         }
-        if (DEPLOY_PATTERN.test(run) && !run.includes(DRY_RUN_FLAG)) {
+        if (hasRealDeployCommand(run)) {
           problems.push(
-            `${path} job "${jobName}" runs a real wrangler deploy; CI must never deploy`
+            `${path} job "${jobName}" runs a real deploy; CI must never deploy`
           );
         }
       }

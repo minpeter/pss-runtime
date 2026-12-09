@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Negative-response battery + leak audit for the local Worker (VAL-WORKER-045).
 //
-// Runs a fixed set of non-2xx probes against a running `wrangler dev -e dev`
+// Runs a fixed set of non-2xx probes against a running `cf dev --mode dev`
 // Worker (127.0.0.1:8792), captures each response's status/headers/body to
 // files with curl, then audits every captured body:
 //   - bounded size (<= 512 bytes),

@@ -6,17 +6,18 @@ submits a real model turn, never calls Telegram, and never deploys anything.
 
 ## Start the local Worker
 
-The `dev:worker` script runs `wrangler dev -e dev` and binds `127.0.0.1:8792`.
-Its runtime dependency is not rebuilt automatically by that script name (the
-package `predev` hook pairs with the combined workspace dev script only), so
-build the runtime first:
+The `dev:worker` script runs `cf dev --mode dev` and binds `127.0.0.1:8792` (via
+`wrangler.config.ts`). Its runtime dependency is not rebuilt automatically by
+that script name (the package `predev` hook pairs with the combined workspace
+dev script only), so build the runtime first:
 
 1. `pnpm --filter @minpeter/pss-runtime build`
 2. `pnpm --filter @minpeter/pss-worker-agent dev:worker`
 
-Wrangler will report that it is listening on `127.0.0.1:8792`. Use only the two
-commands above for local validation. The combined workspace dev script and the
-Telegram relay script are not validation steps and are never invoked here.
+The local dev server (`cf dev --mode dev`, delegating to Wrangler) will report
+that it is listening on `127.0.0.1:8792`. Use only the two commands above for
+local validation. The combined workspace dev script and the Telegram relay
+script are not validation steps and are never invoked here.
 
 ## Probe the health surface
 
@@ -64,8 +65,9 @@ the two startup commands above:
    lives and can respawn on a new PID if only the listener child is stopped).
    Confirm afterwards that `ss -tln` no longer shows the Worker port, that
    `ps` lists no stray wrangler or workerd process, and that
-   `git status --short` is clean. `.wrangler/` working artifacts stay
-   git-ignored (verifiable with `git check-ignore apps/worker-agent/.wrangler`)
+   `git status --short` is clean. `.cloudflare/` and `.wrangler/` working
+   artifacts stay git-ignored (verifiable with
+   `git check-ignore apps/worker-agent/.cloudflare apps/worker-agent/.wrangler`)
    and are never committed.
 
 ## Metrics

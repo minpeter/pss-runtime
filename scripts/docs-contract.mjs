@@ -10,15 +10,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { parseWranglerDevBlocks } from "./cf-config-ast.mjs";
 import { OFF_LIMITS_PORTS } from "./governance-runbooks.mjs";
 import { skillFiles } from "./governance-skills.mjs";
-import { parseJsonc } from "./jsonc.mjs";
 
 export const CORE_DOCS = ["AGENTS.md", "README.md", "CONTRIBUTING.md"];
 export const WORKER_HEALTH_RUNBOOK = "docs/runbooks/worker-health.md";
 export const CI_WORKFLOW = ".github/workflows/ci.yml";
 export const WORKER_PACKAGE = "apps/worker-agent/package.json";
-export const WRANGLER_CONFIG = "apps/worker-agent/wrangler.jsonc";
+export const WRANGLER_CONFIG = "apps/worker-agent/wrangler.config.ts";
 export const WORKER_PORT = 8792;
 export const WORKER_HOST = "127.0.0.1";
 
@@ -29,7 +29,7 @@ const HOST_PORT = /\b((?:\d{1,3}\.){3}\d{1,3}|localhost|\[::1\]):(\d{2,5})\b/g;
 const PORT_WORD = /\bports?\s+(\d{2,5})\b/gi;
 const LOOPBACK_HOST = /^(?:127\.\d{1,3}\.\d{1,3}\.\d{1,3}|localhost|\[::1\])$/;
 const DEV_WORKER = /\bdev:worker\b/;
-const WRANGLER_DEV = /\bwrangler\s+dev\b/;
+const WRANGLER_DEV = /\b(?:cf|wrangler)\s+dev\b/;
 const LOOPBACK_BINDING = /\b127\.0\.0\.1:8792\b/;
 const RUNTIME_BUILD_FIRST =
   /\bpnpm\s+(?:--filter|-F)\s+@minpeter\/pss-runtime\s+build\b/;
@@ -70,7 +70,7 @@ function ciInstallRuns(ciDoc) {
 export function canonicalFacts(root = ".") {
   const pkg = readJson(root, "package.json");
   const workerPkg = readJson(root, WORKER_PACKAGE);
-  const wrangler = parseJsonc(
+  const wrangler = parseWranglerDevBlocks(
     readFileSync(join(root, WRANGLER_CONFIG), "utf8")
   );
   const ci = parseYaml(readFileSync(join(root, CI_WORKFLOW), "utf8"));
@@ -79,8 +79,9 @@ export function canonicalFacts(root = ".") {
     pnpmVersion: PINNED_PNPM.exec(pkg.packageManager ?? "")?.[1] ?? null,
     installRuns: ciInstallRuns(ci),
     worker: {
-      host: wrangler?.dev?.ip,
-      port: wrangler?.dev?.port,
+      host: wrangler.blocks?.[0]?.ip,
+      port: wrangler.blocks?.[0]?.port,
+      ...(wrangler.error ? { parseError: wrangler.error } : {}),
       devWorker: workerPkg.scripts?.["dev:worker"] ?? "",
       predev: workerPkg.scripts?.predev ?? "",
     },
@@ -90,6 +91,7 @@ export function canonicalFacts(root = ".") {
 // The canonical facts themselves must hold, or no comparison is meaningful.
 export function factProblems(facts) {
   const problems = [];
+  const { host, port, parseError, devWorker, predev } = facts.worker;
   if (facts.nodeMin !== 24) {
     problems.push("package.json engines.node must pin Node >=24");
   }
@@ -101,17 +103,19 @@ export function factProblems(facts) {
       "ci.yml install step is not `pnpm install --frozen-lockfile`"
     );
   }
-  if (facts.worker.host !== WORKER_HOST || facts.worker.port !== WORKER_PORT) {
+  if (parseError) {
+    problems.push(`${WRANGLER_CONFIG} parse error: ${parseError}`);
+  } else if (host !== WORKER_HOST || port !== WORKER_PORT) {
     problems.push(
-      `wrangler dev binding must be ${WORKER_HOST}:${WORKER_PORT}, found ${facts.worker.host}:${facts.worker.port}`
+      `wrangler dev binding must be ${WORKER_HOST}:${WORKER_PORT}, found ${host}:${port}`
     );
   }
-  if (facts.worker.devWorker !== "wrangler dev -e dev") {
+  if (devWorker !== "cf dev --mode dev") {
     problems.push(
-      `worker dev:worker script must be \`wrangler dev -e dev\`, found: ${facts.worker.devWorker}`
+      `worker dev:worker script must be \`cf dev --mode dev\`, found: ${devWorker}`
     );
   }
-  if (!PRE_DEV_BUILDS_RUNTIME.test(facts.worker.predev)) {
+  if (!PRE_DEV_BUILDS_RUNTIME.test(predev)) {
     problems.push("worker predev script does not build the runtime first");
   }
   return problems;
@@ -119,12 +123,10 @@ export function factProblems(facts) {
 
 // Normalized claims extracted from one document.
 export function docFacets(text) {
-  const endpoints = new Set();
-  for (const match of text.matchAll(HOST_PORT)) {
-    endpoints.add(`${match[1]}:${match[2]}`);
-  }
   return {
-    endpoints,
+    endpoints: new Set(
+      [...text.matchAll(HOST_PORT)].map((m) => `${m[1]}:${m[2]}`)
+    ),
     wordPorts: new Set([...text.matchAll(PORT_WORD)].map((m) => m[1])),
     installers: new Set(
       [...text.matchAll(NON_PNPM_INSTALL)].map((m) => m[1].toLowerCase())

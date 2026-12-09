@@ -4,14 +4,14 @@
 // clock. Split from security-egress.mjs to stay under the 250 pure-LOC
 // ceiling (scripts/file-size.test.mjs).
 
-import { parseJsonc } from "./jsonc.mjs";
+import { parseWranglerDevBlocks } from "./cf-config-ast.mjs";
 
 export const EXAMPLE_ENV_FILES = [
   ".env.example",
   "apps/worker-agent/.dev.vars.example",
   "examples/evals/.env.example",
 ];
-export const WRANGLER_CONFIG_PATH = "apps/worker-agent/wrangler.jsonc";
+export const WRANGLER_CONFIG_PATH = "apps/worker-agent/wrangler.config.ts";
 export const WORKER_LOOPBACK_PORT = 8792;
 
 // --- VAL-SEC-041: example env files carry placeholders only -----------------
@@ -102,14 +102,13 @@ function isLoopbackHost(host) {
 
 function devBindingProblems(label, dev) {
   const problems = [];
-  if (
-    dev.ip !== undefined &&
-    dev.ip !== "127.0.0.1" &&
-    dev.ip !== "localhost"
-  ) {
+  if (dev.invalid) {
+    return [`${label} must be an object literal`];
+  }
+  if (dev.hasIp && dev.ip !== "127.0.0.1" && dev.ip !== "localhost") {
     problems.push(`${label} binds dev.ip ${dev.ip}; only 127.0.0.1 is allowed`);
   }
-  if (dev.port !== undefined && dev.port !== WORKER_LOOPBACK_PORT) {
+  if (dev.hasPort && dev.port !== WORKER_LOOPBACK_PORT) {
     problems.push(
       `${label} binds dev.port ${dev.port}; only ${WORKER_LOOPBACK_PORT} is allowed`
     );
@@ -124,17 +123,12 @@ export function wranglerBindingProblems(source) {
       `${WRANGLER_CONFIG_PATH} binds ${NON_LOOPBACK_ADDR}; loopback only`
     );
   }
-  let config;
-  try {
-    config = parseJsonc(source);
-  } catch (error) {
-    return [
-      ...problems,
-      `${WRANGLER_CONFIG_PATH} parse error: ${error.message}`,
-    ];
+  const { blocks, error } = parseWranglerDevBlocks(source);
+  if (error) {
+    return [...problems, `${WRANGLER_CONFIG_PATH} parse error: ${error}`];
   }
-  const dev = config?.dev;
-  if (!dev || typeof dev !== "object") {
+  const [dev, ...rest] = blocks;
+  if (!dev || dev.invalid) {
     problems.push(`${WRANGLER_CONFIG_PATH} has no dev binding block`);
     return problems;
   }
@@ -148,11 +142,9 @@ export function wranglerBindingProblems(source) {
       `${WRANGLER_CONFIG_PATH} dev.port must be ${WORKER_LOOPBACK_PORT}, found ${dev.port}`
     );
   }
-  for (const [name, env] of Object.entries(config?.env ?? {})) {
-    if (env?.dev && typeof env.dev === "object") {
-      problems.push(...devBindingProblems(`env.${name}.dev`, env.dev));
-    }
-  }
+  rest.forEach((extra, index) => {
+    problems.push(...devBindingProblems(`dev[${index + 1}]`, extra));
+  });
   return problems;
 }
 

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  CLOUDFLARE_CONFIG_PATH,
   EDGE_DRY_RUN_JOB,
   EXTENDED_WORKFLOW_PATH,
   edgeJobProblems,
@@ -11,21 +12,21 @@ import {
   WORKER_BUILD_COMMAND,
   WORKER_ENTRYPOINT,
   WORKER_PACKAGE_JSON,
-  WRANGLER_CONFIG_PATH,
   workflowSources,
 } from "./worker-edge-dry-run.mjs";
 import { readJson } from "./worker-lifecycle.mjs";
 
 // Edge dry-run build invariants (VAL-WORKER-038): `pnpm verify:edge` is the
 // exact command chain CI runs in extended-verification.yml's edge-dry-run
-// job — root script -> worker build (`wrangler deploy --dry-run --env=""`
-// with the update-check banner and metrics disabled, so zero egress and no
-// deploy) after the prebuild runtime build — and the bundle entrypoint is
-// src/index.ts. Static over committed files; negative cases mandatory.
+// job — root script -> worker build (`cf build && cf deploy --prebuilt
+// --dry-run` with cf telemetry, the update-check banner, and wrangler metrics
+// disabled, so zero egress and no deploy) after the prebuild runtime build —
+// and the bundle entrypoint is src/index.ts. Static over committed files;
+// negative cases mandatory.
 
 const rootScripts = readJson(ROOT_PACKAGE_JSON).scripts;
 const workerScripts = readJson(WORKER_PACKAGE_JSON).scripts;
-const wranglerSource = readFileSync(WRANGLER_CONFIG_PATH, "utf8");
+const cloudflareSource = readFileSync(CLOUDFLARE_CONFIG_PATH, "utf8");
 const workflows = workflowSources();
 
 describe("verify:edge command chain (VAL-WORKER-038)", () => {
@@ -37,6 +38,7 @@ describe("verify:edge command chain (VAL-WORKER-038)", () => {
   it("pins the worker build to the egress-free dry-run deploy command", () => {
     expect(workerScripts.build).toBe(WORKER_BUILD_COMMAND);
     expect(workerScripts.build).toContain("--dry-run");
+    expect(workerScripts.build).toContain("CF_SEND_TELEMETRY=false");
     expect(workerScripts.build).toContain("WRANGLER_HIDE_BANNER=true");
     expect(workerScripts.build).toContain("WRANGLER_SEND_METRICS=false");
   });
@@ -46,7 +48,7 @@ describe("verify:edge command chain (VAL-WORKER-038)", () => {
   });
 
   it("keeps the real deploy in a separate script that is never dry-run", () => {
-    expect(workerScripts["ship:worker"]).toContain("wrangler deploy");
+    expect(workerScripts["ship:worker"]).toContain("cf deploy");
     expect(workerScripts["ship:worker"]).not.toContain("--dry-run");
   });
 
@@ -61,15 +63,18 @@ describe("verify:edge command chain (VAL-WORKER-038)", () => {
   it("fails when the worker build drops the dry-run flag", () => {
     const problems = verifyEdgeScriptProblems(rootScripts, {
       ...workerScripts,
-      build: 'wrangler deploy --env=""',
+      build: "cf build && cf deploy --prebuilt",
     });
-    expect(problems.some((p) => p.includes("--dry-run"))).toBe(true);
+    expect(problems.some((p) => p.includes("lost the --dry-run flag"))).toBe(
+      true
+    );
   });
 
   it("fails when the worker build drops an egress suppression", () => {
     for (const build of [
-      'WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --env=""',
-      'WRANGLER_HIDE_BANNER=true wrangler deploy --dry-run --env=""',
+      "WRANGLER_HIDE_BANNER=true WRANGLER_SEND_METRICS=false cf build && cf deploy --prebuilt --dry-run",
+      "CF_SEND_TELEMETRY=false WRANGLER_SEND_METRICS=false cf build && cf deploy --prebuilt --dry-run",
+      "CF_SEND_TELEMETRY=false WRANGLER_HIDE_BANNER=true cf build && cf deploy --prebuilt --dry-run",
     ]) {
       const problems = verifyEdgeScriptProblems(rootScripts, {
         ...workerScripts,
@@ -92,27 +97,27 @@ describe("verify:edge command chain (VAL-WORKER-038)", () => {
     expect(
       verifyEdgeScriptProblems(rootScripts, {
         ...workerScripts,
-        "ship:worker": 'wrangler deploy --dry-run --env=""',
+        "ship:worker": "cf deploy --dry-run --secrets-file .dev.vars",
       })
     ).not.toEqual([]);
   });
 });
 
 describe("edge bundle entrypoint (VAL-WORKER-038)", () => {
-  it("bundles src/index.ts as the worker main", () => {
-    expect(entrypointProblems(wranglerSource)).toEqual([]);
+  it("bundles src/index.ts as the worker entrypoint", () => {
+    expect(entrypointProblems(cloudflareSource)).toEqual([]);
   });
 
-  it("fails when the entrypoint moves", () => {
-    const moved = wranglerSource.replace(
-      `"main": "${WORKER_ENTRYPOINT}"`,
-      '"main": "src/other.ts"'
+  it("fails when the entrypoint moves, even if a comment mentions src/index.ts", () => {
+    const moved = cloudflareSource.replace(
+      `entrypoint: "${WORKER_ENTRYPOINT}"`,
+      `// entrypoint: "${WORKER_ENTRYPOINT}"\n      entrypoint: "src/other.ts"`
     );
     expect(entrypointProblems(moved)).not.toEqual([]);
   });
 
-  it("fails on an unparseable wrangler config", () => {
-    expect(entrypointProblems("{ not jsonc")).not.toEqual([]);
+  it("fails on an unparseable cloudflare config", () => {
+    expect(entrypointProblems("not a config")).not.toEqual([]);
   });
 });
 
@@ -152,16 +157,25 @@ describe("CI edge-dry-run job reference (VAL-WORKER-038)", () => {
   });
 
   it("fails when a workflow step runs a real deploy", () => {
-    const mutated = workflows.map(({ path, source }) => ({
-      path,
-      source:
-        path === EXTENDED_WORKFLOW_PATH
-          ? source.replace(
-              "run: pnpm verify:edge",
-              'run: pnpm verify:edge\n      - run: wrangler deploy --env=""'
-            )
-          : source,
-    }));
-    expect(edgeJobProblems(mutated)).not.toEqual([]);
+    for (const command of [
+      'wrangler deploy --env=""',
+      "npx wrangler@4 deploy",
+      "cf deploy --secrets-file .dev.vars",
+      "cf versions deploy",
+      "pnpm --filter @minpeter/pss-worker-agent ship:worker",
+      "echo --dry-run && cf deploy",
+    ]) {
+      const mutated = workflows.map(({ path, source }) => ({
+        path,
+        source:
+          path === EXTENDED_WORKFLOW_PATH
+            ? source.replace(
+                "run: pnpm verify:edge",
+                `run: pnpm verify:edge\n      - run: ${command}`
+              )
+            : source,
+      }));
+      expect(edgeJobProblems(mutated), command).not.toEqual([]);
+    }
   });
 });

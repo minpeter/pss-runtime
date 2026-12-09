@@ -259,6 +259,9 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.11
+      cf:
+        specifier: ^1.0.0
+        version: 1.0.0(@types/node@26.6.11)
       npm-run-all:
         specifier: ^4.1.5
         version: 4.1.5

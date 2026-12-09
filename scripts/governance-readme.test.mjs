@@ -107,6 +107,7 @@ describe("governance: README documents no disruptive local actions (VAL-GOV-050)
     expect(
       disruptiveActionHits("Deploy with wrangler deploy now.")
     ).not.toEqual([]);
+    expect(disruptiveActionHits("Deploy with cf deploy now.")).not.toEqual([]);
     expect(
       disruptiveActionHits(
         "Production deployment is deferred and external; never run it locally."

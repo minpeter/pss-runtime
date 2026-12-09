@@ -51,7 +51,7 @@ const DEFERRAL_MARKER =
 const SECRET_VALUE =
   /sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{6,}/;
 const PROD_MUTATION =
-  /npm publish|pnpm publish|wrangler deploy|curl[^\n]*api\.telegram/i;
+  /npm publish|pnpm publish|(?:cf|wrangler) deploy|curl[^\n]*api\.telegram/i;
 const SECRETY_NAME = /\b[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET)[A-Z0-9_]*\b/g;
 const YAML_EXT = /\.ya?ml$/;
 const FAST_GATE = /fast gate/i;
