@@ -87,13 +87,11 @@ class TestSpan {
     return;
   }
 
-  setAttribute(_key: string, _value?: boolean | number | string) {
+  setAttribute(_key: string, _value?: Parameters<Span["setAttribute"]>[1]) {
     return this;
   }
 
-  setAttributes(
-    _attributes: Record<string, boolean | number | string | undefined>
-  ) {
+  setAttributes(_attributes: Parameters<Span["setAttributes"]>[0]) {
     return this;
   }
 

@@ -38,6 +38,7 @@ overrides:
   'ws@>=8.0.0 <8.23.0': 8.23.1
   '@hono/node-server@>=2.0.0 <2.1.6': 2.1.11
   'hono@<4.13.16': 4.13.23
+  'css-what@<8.1.0': 8.1.0
   read-yaml-file: 2.1.0
   typescript: ^7.0.2
   rolldown-plugin-dts: 0.27.2
