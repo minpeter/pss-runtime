@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.13/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "root": true,
   "extends": ["ultracite/biome/core"],
   "files": {
@@ -35,6 +35,16 @@
       }
     }
   },
+  "markdown": {
+    "formatter": {
+      "enabled": false
+    }
+  },
+  "yaml": {
+    "formatter": {
+      "enabled": false
+    }
+  },
   "vcs": {
     // Lint untracked and gitignored files too: scratch lint-probe fixtures
     // (`*.scratch.ts`, gitignored) must fail `pnpm lint` when they plant an
@@ -46,12 +56,16 @@
     "rules": {
       "complexity": {
         "noDivRegex": "off",
-        "noUselessReturn": "off"
+        "noUnnecessaryTemplateExpression": "off",
+        "noUselessReturn": "off",
+        "useWhile": "off"
       },
       "performance": {
-        "noAwaitInLoops": "off"
+        "noAwaitInLoops": "off",
+        "noBarrelFile": "error"
       },
       "style": {
+        "noExcessiveClassesPerFile": "off",
         "noIncrementDecrement": "off",
         // Identifier naming, documented rule-by-rule (with enforcement
         // status) in CONTRIBUTING.md; scripts/naming-conventions.test.mjs
@@ -76,10 +90,22 @@
         },
         "useConsistentMethodSignatures": "off",
         "useDestructuring": "off",
-        "useErrorCause": "off"
+        "useErrorCause": "off",
+        "useImportType": {
+          "level": "error",
+          "options": {
+            "style": "auto"
+          }
+        },
+        "useImportsFirst": "off",
+        "useNamedCaptureGroup": "off",
+        "useThisInClassMethods": "off",
+        "useUnicodeRegex": "off"
       },
       "suspicious": {
         "noEqualsToNull": "off",
+        "noImportCycles": "off",
+        "noLoopFunc": "off",
         "noNestedPromises": "off",
         "noShadow": "off",
         "noUnnecessaryConditions": "off"
