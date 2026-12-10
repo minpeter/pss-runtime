@@ -7,14 +7,14 @@ const CHECKOUT_ACTION =
 const PNPM_ACTION =
   "pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115";
 const NODE_ACTION =
-  "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1";
+  "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce";
 const UPLOAD_ACTION =
   "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9";
 const SANDBOX_ACTION = "./.github/actions/ci-sandbox-prerequisite";
 const CANONICAL_STEPS_SHA256 = {
-  artifacts: "9ee371e347d475cbe98ce3724fa7cf8de22f59d02b1201ac6e8ebf08fa745e4c",
+  artifacts: "e75de249f84bf75ddf639da8a3e884731dc86e8fb901e280f36c70963f33076f",
   validation:
-    "c7b4f74348b9f5d0fc9307635960128aa730942eb9b243839a49532baa3b67c5",
+    "3da2a920b23b3287f3072ee4b9dff396f90d98dd269bfa07af499664f703e614",
 };
 const CALLED_JOB_IDS = ["validation", "artifacts"];
 const CALLED_JOB_KEYS = new Set([

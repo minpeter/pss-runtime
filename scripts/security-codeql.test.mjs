@@ -38,6 +38,11 @@ ${analyzeStepExtra}      - uses: ${analyzeUses}
 `;
 }
 
+const CODEQL_ACTION_REFS = {
+  init: /github\/codeql-action\/init@[0-9a-f]{40}/,
+  analyze: /github\/codeql-action\/analyze@[0-9a-f]{40}/,
+};
+
 function problemsOf(...sources) {
   return codeqlProblems(
     sources.map((source, index) => ({ path: `w${index}.yml`, source }))
@@ -52,10 +57,12 @@ describe("codeql: workflow shape (VAL-SEC-027)", () => {
   it.each(["init", "analyze"])(
     "fails when only %s uses the old CodeQL pin",
     (action) => {
-      const source = readFileSync(CODEQL_WORKFLOW_PATH, "utf8").replace(
-        `github/codeql-action/${action}@33d7b85da1a04171e211befe2c739303b9a4c066`,
+      const original = readFileSync(CODEQL_WORKFLOW_PATH, "utf8");
+      const source = original.replace(
+        CODEQL_ACTION_REFS[action],
         `github/codeql-action/${action}@cdf488f595d80d6e07e03d4674febd5ab45fa938`
       );
+      expect(source).not.toBe(original);
       expect(problemsOf(source).some((p) => p.includes("same reference"))).toBe(
         true
       );
