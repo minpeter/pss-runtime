@@ -38,7 +38,7 @@ function readReleaseIgnore(script) {
 }
 
 describe("Tegami release configuration", () => {
-  it("targets the repository's next prerelease lane", () => {
+  it("targets the repository's latest release lane", () => {
     const script = readFileSync("scripts/tegami.mts", "utf8");
 
     expect(script).toContain('from "tegami"');
@@ -48,9 +48,9 @@ describe("Tegami release configuration", () => {
     expect(script).toContain('repo: "minpeter/pss-runtime"');
     expect(script).toContain('base: "main"');
     expect(script).toContain('workflow: "release.yml"');
-    expect(script.match(/prerelease: "next"/g)).toHaveLength(5);
-    expect(script.match(/distTag: "next"/g)).toHaveLength(2);
-    expect(script.match(/distTag: "latest"/g)).toHaveLength(3);
+    expect(script).not.toContain('prerelease: "next"');
+    expect(script).not.toContain('distTag: "next"');
+    expect(script.match(/distTag: "latest"/g)).toHaveLength(5);
     expect(script).toContain('"@minpeter/pss-runtime"');
     expect(script).toContain('"@minpeter/pss-coding-agent"');
   });
