@@ -10,6 +10,7 @@
     "**/.wrangler/**",
     "**/.cloudflare/**",
     "**/.turbo/**",
+    "**/.tegami/**",
     "**/coverage/**",
     "experimental/nextjs-bench/results/**",
     "**/CHANGELOG.md",

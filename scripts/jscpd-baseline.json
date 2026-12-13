@@ -2,11 +2,6 @@
   "version": 1,
   "signatures": [
     "duplicates:.github/workflows/extended-verification.yml:150-161=.github/workflows/extended-verification.yml:83-94",
-    "duplicates:.tegami/2026-08-04-mermaid-ascii-renderer.md:2-11=.tegami/2026-08-05-pi-tui-0-83.md:2-11",
-    "duplicates:.tegami/2026-08-04-mermaid-ascii-renderer.md:2-11=.tegami/2026-09-14-extension-package-hardening.md:2-11",
-    "duplicates:.tegami/2026-08-05-extension-coding-agent-devdeps.md:2-11=.tegami/2026-08-05-extension-latest-dist-tag.md:2-11",
-    "duplicates:.tegami/2026-08-05-extension-coding-agent-devdeps.md:2-11=.tegami/2026-08-05-publish-builtin-extensions.md:2-11",
-    "duplicates:.tegami/2026-08-05-extension-coding-agent-devdeps.md:3-11=.tegami/2026-09-14-extension-package-hardening.md:6-14",
     "duplicates:apps/coding-agent/scripts/preview-assistant-render.ts:4-21=apps/coding-agent/scripts/preview-edit-render.ts:10-27",
     "duplicates:apps/coding-agent/scripts/preview-assistant-render.ts:6-23=apps/coding-agent/src/edit-file-flow.test.ts:18-37",
     "duplicates:apps/coding-agent/scripts/preview-assistant-render.ts:6-23=apps/coding-agent/src/tui/tool-call-view.test.ts:7-24",
