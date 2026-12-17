@@ -10,6 +10,7 @@
     "dependencies:apps/coding-agent/package.json#@fontsource-variable/noto-sans-sc",
     "dependencies:apps/coding-agent/package.json#@fontsource-variable/noto-sans-tc",
     "dependencies:apps/coding-agent/package.json#@fontsource-variable/noto-sans-thai",
+    "dependencies:apps/coding-agent/package.json#@minpeter/opensearch",
     "dependencies:apps/coding-agent/package.json#@resvg/resvg-wasm",
     "dependencies:apps/coding-agent/package.json#beautiful-mermaid",
     "dependencies:apps/coding-agent/package.json#fast-png",
