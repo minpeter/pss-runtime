@@ -104,12 +104,15 @@ export class ThreadState {
     return await load.promise;
   }
 
-  async refresh(): Promise<void> {
+  async refresh(options?: { readonly signal?: AbortSignal }): Promise<void> {
+    options?.signal?.throwIfAborted();
     await this.ensureLoaded();
+    options?.signal?.throwIfAborted();
     if (this.#machine.in("deleting", "deleted")) {
       return;
     }
     const applySnapshot = await this.#persistence.load();
+    options?.signal?.throwIfAborted();
     if (!this.#machine.in("deleting", "deleted")) {
       this.#history = applySnapshot() ?? this.#history;
     }

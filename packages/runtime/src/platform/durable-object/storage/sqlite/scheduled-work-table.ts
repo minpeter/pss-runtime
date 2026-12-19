@@ -142,6 +142,20 @@ export function selectNextScheduledWork(
     .toArray()[0];
 }
 
+export function selectNextScheduledWorkAcrossPrefixes(
+  storage: DurableObjectTransactionStorage,
+  kind: ScheduledWorkKind
+): ScheduledWorkRow | undefined {
+  const sql = requiredScheduledWorkTableSql(storage);
+  ensureScheduledWorkSchema(sql);
+  return sql
+    .exec<ScheduledWorkRow>(
+      "SELECT work_id, payload, claim_token, claimed_until, due_at FROM pss_scheduled_work WHERE kind = ? AND due_at IS NOT NULL ORDER BY due_at, rowid LIMIT 1",
+      kind
+    )
+    .toArray()[0];
+}
+
 export function deleteScheduledWork(
   storage: DurableObjectTransactionStorage,
   prefix: string,

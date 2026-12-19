@@ -158,18 +158,32 @@ async function runBlocking({
   try {
     while (coordinator.active) {
       const active = coordinator.active;
-      const compacted = await waitForActiveCompaction(
-        active.promise,
-        queueDeadline.signal
-      );
+      let compacted: boolean;
+      try {
+        compacted = await waitForActiveCompaction(
+          active.promise,
+          queueDeadline.signal
+        );
+      } catch (error) {
+        options.signal?.throwIfAborted();
+        if (Date.now() >= deadline.deadlineAt) {
+          throw new CompactionDeadlineExceededError({ ...deadline, reason });
+        }
+        queueDeadline.signal.throwIfAborted();
+        if (coordinator.active === active) {
+          throw error;
+        }
+        // The active flight failed on its own (e.g., its own caller signal or
+        // deadline expired). Because this caller's signal and deadline are
+        // still valid, continue waiting/running our own episode instead of
+        // inheriting another caller's error.
+        continue;
+      }
       options.signal?.throwIfAborted();
       if (Date.now() >= deadline.deadlineAt) {
         throw new CompactionDeadlineExceededError({ ...deadline, reason });
       }
       queueDeadline.signal.throwIfAborted();
-      if (active.reason !== "completed-turn") {
-        return compacted;
-      }
       if (reason === "overflow" && compacted) {
         return true;
       }

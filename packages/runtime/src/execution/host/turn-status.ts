@@ -1,6 +1,7 @@
 import type {
   ClaimTurnOptions,
   ClaimTurnResult,
+  HostStore,
   TurnLease,
   TurnRecord,
   TurnStatus,
@@ -141,6 +142,12 @@ export function decideTurnTransition(
   return null;
 }
 
+/**
+ * Executes a conditional turn transition. When `turns.transition` is absent,
+ * callers must invoke this inside `store.transaction(...)` (or call
+ * `transitionTurnInStore`) so another worker cannot interleave a claim or
+ * checkpoint write between `get` and `update`.
+ */
 export async function transitionTurn(
   turns: TurnStore,
   transition: {
@@ -172,4 +179,28 @@ export async function transitionTurn(
     applyTurnTransitionUpdate(current, transition.update)
   );
   return { ok: true, record };
+}
+
+/**
+ * Executes `transitionTurn` atomically against a `HostStore`: uses
+ * `store.turns.transition` directly when implemented, and otherwise wraps the
+ * read-decide-update fallback inside `store.transaction(...)` to prevent
+ * cross-worker lease clobbering or `checkpointVersion` regression.
+ */
+export async function transitionTurnInStore(
+  store: Pick<HostStore, "transaction" | "turns">,
+  transition: {
+    readonly expected: TurnTransitionExpected;
+    readonly runId: string;
+    readonly update: TurnTransitionUpdate;
+  }
+): Promise<TurnTransitionResult> {
+  if (store.turns.transition) {
+    return await store.turns.transition(
+      transition.runId,
+      transition.expected,
+      transition.update
+    );
+  }
+  return await store.transaction((tx) => transitionTurn(tx.turns, transition));
 }

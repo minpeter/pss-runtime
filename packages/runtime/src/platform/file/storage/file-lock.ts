@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -45,18 +45,18 @@ async function acquireProcessFileLock(
   const owner = { pid: process.pid, token: randomUUID() };
   const startedAt = Date.now();
   await mkdir(dirname(lockFile), { recursive: true });
+  const legacyReapingFile = `${lockFile}.reaping`;
 
   while (Date.now() - startedAt < timeoutMs) {
-    const reapingFile = `${lockFile}.reaping`;
-    if (await lockIsOwned(reapingFile)) {
+    if (await isLiveOwnerFile(legacyReapingFile)) {
       await setTimeout(POLL_INTERVAL_MS);
       continue;
     }
     try {
       await publishOwner(lockFile, owner);
-      // A reaper which was already in flight excludes this acquisition. The
-      // token check makes dropping this attempt owner-safe.
-      if (await lockIsOwned(reapingFile)) {
+      // A legacy reaper that was already in flight excludes this acquisition.
+      // Checking read-only avoids any check-then-rm race on shared markers.
+      if (await isLiveOwnerFile(legacyReapingFile)) {
         await releaseProcessFileLock(lockFile, owner);
       } else {
         return owner;
@@ -74,21 +74,26 @@ async function acquireProcessFileLock(
   );
 }
 
+/**
+ * Reclaims a dead lock owner using generation-indexed per-target reap markers.
+ *
+ * A non-owner never unlinks an existing reap marker while advancing past a
+ * dead reaper; instead it claims the next generation (`generation + 1`) via
+ * atomic `link` (`EEXIST`). Because each lock owner has a unique UUID token,
+ * at most one live reaper can ever hold a generation slot and pass the
+ * target-token check before unlinking `lockFile`, eliminating the check-then-rm
+ * TOCTOU on shared `.reaping` paths.
+ */
 async function reclaimDeadOwner(lockFile: string): Promise<void> {
   const observed = await readOwner(lockFile);
   if (!observed || isProcessPossiblyAlive(observed.pid)) {
     return;
   }
 
-  const reapingFile = `${lockFile}.reaping`;
-  const reaper = { pid: process.pid, token: randomUUID() };
-  try {
-    await publishOwner(reapingFile, reaper);
-  } catch (error) {
-    if (isNodeError(error) && error.code === "EEXIST") {
-      return;
-    }
-    throw error;
+  const targetKey = reapTargetKey(observed);
+  const claimed = await claimReapGeneration(lockFile, targetKey);
+  if (!claimed) {
+    return;
   }
 
   try {
@@ -100,9 +105,76 @@ async function reclaimDeadOwner(lockFile: string): Promise<void> {
     ) {
       await rm(lockFile, { force: true });
     }
+    // `observed` is now either unlinked by us or already replaced; clean up
+    // dead lower-generation markers for this unique target token.
+    await cleanDeadLowerReapGenerations(
+      lockFile,
+      targetKey,
+      claimed.generation
+    );
   } finally {
-    await releaseProcessFileLock(reapingFile, reaper);
+    await releaseProcessFileLock(claimed.reapingFile, claimed.reaper);
   }
+}
+
+async function claimReapGeneration(
+  lockFile: string,
+  targetKey: string
+): Promise<
+  | {
+      readonly generation: number;
+      readonly reaper: LockOwner;
+      readonly reapingFile: string;
+    }
+  | undefined
+> {
+  for (let generation = 0; ; generation += 1) {
+    const reapingFile = reapMarkerPath(lockFile, targetKey, generation);
+    const reaper = { pid: process.pid, token: randomUUID() };
+    try {
+      await publishOwner(reapingFile, reaper);
+      return { generation, reaper, reapingFile };
+    } catch (error) {
+      if (!(isNodeError(error) && error.code === "EEXIST")) {
+        throw error;
+      }
+      const holder = await readOwner(reapingFile);
+      if (!holder || isProcessPossiblyAlive(holder.pid)) {
+        return;
+      }
+      // Dead reaper at this generation: advance without unlinking so no live
+      // successor reusing the same slot can ever be unlinked by a stale rm.
+    }
+  }
+}
+
+async function cleanDeadLowerReapGenerations(
+  lockFile: string,
+  targetKey: string,
+  generation: number
+): Promise<void> {
+  for (let lower = 0; lower < generation; lower += 1) {
+    const lowerPath = reapMarkerPath(lockFile, targetKey, lower);
+    const holder = await readOwner(lowerPath);
+    if (holder && !isProcessPossiblyAlive(holder.pid)) {
+      await rm(lowerPath, { force: true }).catch(() => undefined);
+    }
+  }
+}
+
+function reapTargetKey(owner: LockOwner): string {
+  return createHash("sha256")
+    .update(`${owner.pid}:${owner.token}`)
+    .digest("hex")
+    .slice(0, 16);
+}
+
+function reapMarkerPath(
+  lockFile: string,
+  targetKey: string,
+  generation: number
+): string {
+  return `${lockFile}.reap.${targetKey}.${generation}`;
 }
 
 async function publishOwner(lockFile: string, owner: LockOwner): Promise<void> {
@@ -115,16 +187,9 @@ async function publishOwner(lockFile: string, owner: LockOwner): Promise<void> {
   }
 }
 
-async function lockIsOwned(lockFile: string): Promise<boolean> {
+async function isLiveOwnerFile(lockFile: string): Promise<boolean> {
   const owner = await readOwner(lockFile);
-  if (!owner) {
-    return false;
-  }
-  if (isProcessPossiblyAlive(owner.pid)) {
-    return true;
-  }
-  await releaseProcessFileLock(lockFile, owner);
-  return false;
+  return owner !== null && isProcessPossiblyAlive(owner.pid);
 }
 
 async function releaseProcessFileLock(
