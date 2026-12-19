@@ -49,6 +49,12 @@ export function createThreadLifecycleMachine(): Fsm<ThreadLifecycleState> {
 
 export type ThreadTerminalState =
   | { readonly tag: "open" }
+  /**
+   * Teardown failed after destructive kill setup (`lifetime.abort()`,
+   * `revokeContinuation()`) already ran. The thread never returns to `open`,
+   * while `kill()` and `delete()` remain retryable.
+   */
+  | { readonly tag: "kill-failed" }
   | { readonly tag: "killed"; readonly killPromise: Promise<void> }
   /** Delete in flight. A failed delete transitions back to `killed` so the delete can be retried. */
   | {
@@ -68,7 +74,8 @@ export function createThreadTerminalMachine(): Fsm<ThreadTerminalState> {
     name: "thread-terminal",
     transitions: {
       open: ["killed"],
-      killed: ["deleting", "open"],
+      "kill-failed": ["killed"],
+      killed: ["deleting", "kill-failed"],
       deleting: ["killed", "deleted"],
       deleted: [],
     },

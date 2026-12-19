@@ -8,11 +8,14 @@ interface DrainLock {
 
 interface ThreadDrainOwnershipState {
   active?: DrainLock;
-  lastOwner?: object;
+  dirty: boolean;
+  syncedOwners: WeakSet<object>;
 }
 
 export interface ThreadDrainOwnership {
-  /** Another owner completed work since this owner last held the thread. */
+  /** Whether this acquisition still holds exclusive drain ownership. */
+  readonly isOwned: () => boolean;
+  /** Another owner may have mutated durable state since this owner last synced. */
   readonly refreshRequired: boolean;
 }
 
@@ -74,7 +77,10 @@ async function runWithThreadDrainOwnership<T>({
 }: ThreadDrainOwnershipOptions<T>): Promise<T> {
   if (!executionHost) {
     signal?.throwIfAborted();
-    const running = operation({ refreshRequired: false });
+    const running = operation({
+      isOwned: () => !(signal?.aborted ?? false),
+      refreshRequired: false,
+    });
     return signal ? await waitForDrainSignal(running, signal) : await running;
   }
 
@@ -86,7 +92,7 @@ async function runWithThreadDrainOwnership<T>({
   }
   let state = threads.get(threadKey);
   if (!state) {
-    state = {};
+    state = { dirty: false, syncedOwners: new WeakSet() };
     threads.set(threadKey, state);
   }
 
@@ -108,11 +114,11 @@ async function runWithThreadDrainOwnership<T>({
   // There is no await between observing the empty slot and installing it, so
   // JavaScript's run-to-completion semantics make acquisition atomic.
   state.active = lock;
-  const refreshRequired =
-    state.lastOwner !== undefined && state.lastOwner !== owner;
+  const refreshRequired = state.dirty && !state.syncedOwners.has(owner);
+  const isOwned = (): boolean => state.active === lock;
   let completed = false;
   try {
-    const running = operation({ refreshRequired });
+    const running = operation({ isOwned, refreshRequired });
     const result = signal
       ? await waitForDrainSignal(running, signal)
       : await running;
@@ -121,9 +127,11 @@ async function runWithThreadDrainOwnership<T>({
   } finally {
     if (state.active === lock) {
       state.active = undefined;
-      if (completed) {
-        state.lastOwner = owner;
-      }
+      state.dirty = true;
+      // On success, only this owner is guaranteed synced with durable state.
+      // On failure/abort, partial mutations may have committed AND refresh may
+      // not have completed, so every owner (including this one) must refresh.
+      state.syncedOwners = completed ? new WeakSet([owner]) : new WeakSet();
     }
     released.resolve();
   }

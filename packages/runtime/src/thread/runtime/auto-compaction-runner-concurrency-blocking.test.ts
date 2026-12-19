@@ -168,4 +168,93 @@ describe("compaction runner scheduling", () => {
     await active;
     expect(reasons).toEqual(["completed-turn"]);
   });
+
+  it("runs a waiting manual compaction even when a preceding overflow flight skips", async () => {
+    const state = await stateWithHistory();
+    const overflowStarted = createDeferred();
+    const releaseOverflow = createDeferred();
+    const overflowCompaction: AgentCompaction = async () => {
+      overflowStarted.resolve();
+      await releaseOverflow.promise;
+      return;
+    };
+
+    const overflow = compactThreadBlocking({
+      compaction: overflowCompaction,
+      model,
+      state,
+      threadKey: "manual-after-overflow-skip",
+    });
+    await overflowStarted.promise;
+
+    const manual = compactThreadManually({
+      explicitInput: {
+        endSeqExclusive: 2,
+        startSeq: 0,
+        summary: "manual-explicit",
+      },
+      model,
+      state,
+      threadKey: "manual-after-overflow-skip",
+    });
+
+    releaseOverflow.resolve();
+    await expect(overflow).resolves.toBe(false);
+    await expect(manual).resolves.toBe(true);
+    expect(state.compactionSnapshot()).toEqual([
+      expect.objectContaining({
+        summary: { content: "manual-explicit", role: "system" },
+      }),
+    ]);
+  });
+
+  it("does not propagate a preceding overflow flight abort to a healthy waiting manual caller", async () => {
+    const state = await stateWithHistory();
+    const overflowStarted = createDeferred();
+    const overflowController = new AbortController();
+    const overflowAbortReason = new DOMException(
+      "overflow cancelled",
+      "AbortError"
+    );
+    const overflowCompaction: AgentCompaction = async (context) => {
+      overflowStarted.resolve();
+      await new Promise<never>((_resolve, reject) => {
+        context.signal.addEventListener(
+          "abort",
+          () => reject(context.signal.reason),
+          { once: true }
+        );
+      });
+      return;
+    };
+
+    const overflow = compactThreadBlocking({
+      compaction: overflowCompaction,
+      model,
+      signal: overflowController.signal,
+      state,
+      threadKey: "manual-after-overflow-abort",
+    });
+    await overflowStarted.promise;
+
+    const manual = compactThreadManually({
+      explicitInput: {
+        endSeqExclusive: 2,
+        startSeq: 0,
+        summary: "manual-survived",
+      },
+      model,
+      state,
+      threadKey: "manual-after-overflow-abort",
+    });
+
+    overflowController.abort(overflowAbortReason);
+    await expect(overflow).rejects.toBe(overflowAbortReason);
+    await expect(manual).resolves.toBe(true);
+    expect(state.compactionSnapshot()).toEqual([
+      expect.objectContaining({
+        summary: { content: "manual-survived", role: "system" },
+      }),
+    ]);
+  });
 });

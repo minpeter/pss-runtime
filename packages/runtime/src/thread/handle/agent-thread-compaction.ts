@@ -74,7 +74,7 @@ export async function compactAgentThread(
         const ownership: Promise<AgentThreadCompactionResult> =
           withAbortableThreadDrainOwnership({
             executionHost,
-            operation: async ({ refreshRequired }) => {
+            operation: async ({ isOwned, refreshRequired }) => {
               await recoverThreadDurableInputClaims({
                 allowOwned: executionHost !== undefined,
                 executionHost,
@@ -83,9 +83,14 @@ export async function compactAgentThread(
                 threadKey: context.threadKey,
               });
               if (refreshRequired) {
-                await context.state.refresh();
+                await context.state.refresh({ signal: queueDeadline.signal });
               }
               queueDeadline.signal.throwIfAborted();
+              if (!isOwned()) {
+                throw new Error(
+                  "Thread drain ownership was lost before compaction."
+                );
+              }
               assertAgentThreadOpen(context);
               if (context.turn.state.tag !== "none") {
                 throw new Error("Cannot compact while a turn is active.");

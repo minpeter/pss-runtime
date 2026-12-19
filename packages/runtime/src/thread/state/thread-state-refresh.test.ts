@@ -203,6 +203,32 @@ describe("ThreadState refresh fencing", () => {
     expect(state.compactionSnapshot()).toHaveLength(1);
     expect(state.threadCheckpointReference().threadVersion).toBe("3");
   });
+
+  it("discards a delayed load without mutating state when refresh is aborted", async () => {
+    // Given: a refresh is blocked on store.load() while another message is appended locally.
+    const key = "aborted-refresh";
+    const backing = new MemoryThreadStore();
+    await seedHistory(backing, key);
+    const store = new CapturingLoadStore(backing);
+    const state = new ThreadState({ key, store });
+    await load(state, store);
+    const controller = new AbortController();
+    const pendingLoad = store.nextLoad();
+    const refreshing = state.refresh({ signal: controller.signal });
+    const pending = await pendingLoad;
+    const abortReason = new Error("refresh aborted");
+
+    // When: the signal aborts, local state advances, and the old load later settles.
+    controller.abort(abortReason);
+    state.history.appendModelMessage({ content: "local update", role: "user" });
+    pending.resolve();
+
+    // Then: refresh rejects with the abort reason and never overwrites local history.
+    await expect(refreshing).rejects.toBe(abortReason);
+    expect(state.modelSnapshot()).toEqual(
+      expect.arrayContaining([{ content: "local update", role: "user" }])
+    );
+  });
 });
 
 async function seedHistory(store: ThreadStore, key: string): Promise<void> {

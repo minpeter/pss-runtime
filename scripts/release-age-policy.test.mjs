@@ -39,10 +39,12 @@ overrides:
   '@hono/node-server@>=2.0.0 <2.1.6': 2.1.11
   'hono@<4.13.16': 4.13.23
   'css-what@<8.1.0': 8.1.0
+  'semver@<5.7.3': 5.7.3
+  'semver@>=7.0.0 <7.8.6': 7.8.6
   read-yaml-file: 2.1.0
   typescript: ^7.0.2
   rolldown-plugin-dts: 0.27.2
-  vite: 8.1.6
+  vite: 8.1.7
 auditConfig:
   ignoreGhsas:
     - GHSA-vfj7-8cjw-p6xm

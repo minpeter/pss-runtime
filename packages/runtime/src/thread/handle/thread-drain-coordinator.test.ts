@@ -141,4 +141,112 @@ describe("thread drain ownership refresh tracking", () => {
     expect(refreshValues).toEqual([true, true, true]);
     expect(permanentFailure).toHaveBeenCalledOnce();
   });
+
+  it("requires refresh for another owner after the first owner fails mid-pass", async () => {
+    const host = createInMemoryHost();
+    const firstOwner = {};
+    const secondOwner = {};
+    const observed: Array<{ owner: string; refreshRequired: boolean }> = [];
+
+    await expect(
+      withThreadDrainOwnership(
+        host,
+        "partial-failure-first",
+        firstOwner,
+        async ({ refreshRequired }) => {
+          await Promise.resolve();
+          observed.push({ owner: "h1", refreshRequired });
+          throw new Error("failed after partial commit");
+        }
+      )
+    ).rejects.toThrow("failed after partial commit");
+
+    await withThreadDrainOwnership(
+      host,
+      "partial-failure-first",
+      secondOwner,
+      async ({ refreshRequired }) => {
+        await Promise.resolve();
+        observed.push({ owner: "h2", refreshRequired });
+      }
+    );
+
+    expect(observed).toEqual([
+      { owner: "h1", refreshRequired: false },
+      { owner: "h2", refreshRequired: true },
+    ]);
+  });
+
+  it("invalidates a previously synced owner when a different owner fails", async () => {
+    const host = createInMemoryHost();
+    const ownerA = {};
+    const ownerB = {};
+    const observed: Array<{ owner: string; refreshRequired: boolean }> = [];
+
+    await withThreadDrainOwnership(
+      host,
+      "partial-failure-prior",
+      ownerA,
+      async ({ refreshRequired }) => {
+        await Promise.resolve();
+        observed.push({ owner: "A-1", refreshRequired });
+      }
+    );
+    await expect(
+      withThreadDrainOwnership(
+        host,
+        "partial-failure-prior",
+        ownerB,
+        async ({ refreshRequired }) => {
+          await Promise.resolve();
+          observed.push({ owner: "B", refreshRequired });
+          throw new Error("partial mutation failed");
+        }
+      )
+    ).rejects.toThrow("partial mutation failed");
+    await withThreadDrainOwnership(
+      host,
+      "partial-failure-prior",
+      ownerA,
+      async ({ refreshRequired }) => {
+        await Promise.resolve();
+        observed.push({ owner: "A-2", refreshRequired });
+      }
+    );
+
+    expect(observed).toEqual([
+      { owner: "A-1", refreshRequired: false },
+      { owner: "B", refreshRequired: true },
+      { owner: "A-2", refreshRequired: true },
+    ]);
+  });
+
+  it("reports lost ownership through isOwned() once an acquired operation aborts", async () => {
+    const host = createInMemoryHost();
+    const started = createDeferred();
+    const release = deferred();
+    const controller = new AbortController();
+    let checkOwned: (() => boolean) | undefined;
+
+    const aborted = withAbortableThreadDrainOwnership({
+      executionHost: host,
+      operation: async ({ isOwned }) => {
+        checkOwned = isOwned;
+        started.resolve();
+        await release.promise;
+      },
+      owner: {},
+      signal: controller.signal,
+      threadKey: "is-owned-fence",
+    });
+
+    await started.promise;
+    expect(checkOwned?.()).toBe(true);
+
+    const reason = new Error("aborted");
+    controller.abort(reason);
+    await expect(aborted).rejects.toBe(reason);
+    expect(checkOwned?.()).toBe(false);
+    release.resolve();
+  });
 });

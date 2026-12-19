@@ -10,7 +10,7 @@ import {
 
 export function killAgentThread(context: AgentThreadContext): Promise<void> {
   const current = context.terminal.state;
-  if (current.tag !== "open") {
+  if (current.tag !== "open" && current.tag !== "kill-failed") {
     return current.killPromise;
   }
 
@@ -70,7 +70,7 @@ export function killAgentThread(context: AgentThreadContext): Promise<void> {
     () => settled.resolve(),
     (error: unknown) => {
       try {
-        context.terminal.toIf("killed", { tag: "open" });
+        context.terminal.toIf("killed", { tag: "kill-failed" });
       } finally {
         settled.reject(error);
       }
