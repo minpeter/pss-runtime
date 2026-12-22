@@ -5,10 +5,7 @@
  * `manual-recovery` calls park the run until `agent.resolveRecovery()`.
  */
 export type RuntimeToolRetryPolicy =
-  | "idempotent"
-  | "interrupt"
-  | "manual-recovery"
-  | "pure";
+  "idempotent" | "interrupt" | "manual-recovery" | "pure";
 
 export interface RuntimeToolExecutionCheckpointMetadata {
   readonly attempt: number;

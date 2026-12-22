@@ -14,9 +14,7 @@ import type { ProcessQueuedInputOptions } from "./turn-processor-options";
 import { unrefTimer } from "./unref-timer";
 
 export type TurnOwnershipLossReason =
-  | "lease-conflict"
-  | "not-found"
-  | "status-conflict";
+  "lease-conflict" | "not-found" | "status-conflict";
 
 /** Another owner replaced the run's lease, settled it, or deleted it. */
 export class TurnOwnershipLostError extends Error {

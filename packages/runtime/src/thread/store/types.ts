@@ -8,8 +8,7 @@ export interface ThreadStoreCommit {
 }
 
 export type CommitResult =
-  | { ok: true; version: string }
-  | { ok: false; reason: "conflict" };
+  { ok: true; version: string } | { ok: false; reason: "conflict" };
 
 export type ExpectedThreadVersion = string | null;
 

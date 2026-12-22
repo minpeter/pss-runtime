@@ -17,8 +17,7 @@ const TuiEnvironmentSchema = z.looseObject({
 });
 
 export type WorkerAgentTuiConfig =
-  | WorkerAgentLocalTuiConfig
-  | WorkerAgentRemoteTuiConfig;
+  WorkerAgentLocalTuiConfig | WorkerAgentRemoteTuiConfig;
 
 interface WorkerAgentLocalTuiConfig {
   readonly channel: ChannelAddress;

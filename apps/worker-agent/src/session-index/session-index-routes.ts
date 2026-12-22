@@ -22,8 +22,7 @@ interface HandleSessionIndexRequestOptions {
 }
 
 type JsonBodyResult =
-  | { readonly ok: false }
-  | { readonly ok: true; readonly value: unknown };
+  { readonly ok: false } | { readonly ok: true; readonly value: unknown };
 
 export async function handleSessionIndexRequest({
   pathname,

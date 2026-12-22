@@ -21,11 +21,7 @@ import {
 
 /** Why a session became (or is becoming) the active one. */
 export type SessionLifecycleReason =
-  | "clear"
-  | "fork"
-  | "new"
-  | "resume"
-  | "startup";
+  "clear" | "fork" | "new" | "resume" | "startup";
 
 /** A user message in the source thread that a fork can branch before. */
 export interface SessionForkPoint {

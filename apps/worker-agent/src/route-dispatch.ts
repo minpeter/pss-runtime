@@ -5,10 +5,7 @@ const TUI_RPC_PATHNAME = "/trpc";
 
 /** Fetch-handler routes, named after the wide-event `handler` log field. */
 export type WorkerRequestHandler =
-  | "health"
-  | "session-events"
-  | "telegram-webhook"
-  | "tui-rpc";
+  "health" | "session-events" | "telegram-webhook" | "tui-rpc";
 
 /**
  * Pathname-only route table. `/healthz` (+ trailing slash) is health; the

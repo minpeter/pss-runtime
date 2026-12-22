@@ -26,7 +26,9 @@ export interface MethodAttemptOptions {
   readonly maxSteps: number;
   readonly method: EditMethod;
   readonly model: string;
-  readonly provider: ReturnType<typeof createOpenAICompatible>;
+  readonly provider: (
+    modelId: string
+  ) => ReturnType<ReturnType<typeof createOpenAICompatible>>;
   readonly requestAttempts: number;
   readonly requestTimeoutMs: number;
   readonly run: number;

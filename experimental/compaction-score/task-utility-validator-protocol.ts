@@ -1,11 +1,7 @@
 import type { TaskValidation } from "./task-utility-validator-types";
 
 export type TaskValidatorErrorKind =
-  | "output-limit"
-  | "process"
-  | "protocol"
-  | "timeout"
-  | "validation";
+  "output-limit" | "process" | "protocol" | "timeout" | "validation";
 
 interface TaskValidatorErrorDetails {
   readonly kind: TaskValidatorErrorKind;
