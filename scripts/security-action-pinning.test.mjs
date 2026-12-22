@@ -17,7 +17,7 @@ import {
 const CHECKOUT_V7 = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1";
 const PNPM_V6 = "pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115";
 const NODE_V7 = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce";
-const CODEQL_V4 = "915412ff23e8b7659517e607487dbeae018f2934";
+const CODEQL_V4 = "819595899d1cfe1cc8699600736abce75d59edb3";
 
 function workflow({ steps = [], extraSteps = "" } = {}) {
   const stepLines = steps
@@ -41,7 +41,7 @@ describe("pinning: shipped workflows are fully SHA-pinned (VAL-SEC-038)", () => 
     expect(pinningProblems(readWorkflows())).toEqual([]);
   });
 
-  it("the shipped CodeQL workflow pins init and analyze to v4.39.5", () => {
+  it("the shipped CodeQL workflow pins init and analyze to v4.39.6", () => {
     const codeql = readWorkflows().find(({ path }) =>
       path.endsWith("codeql.yml")
     );
@@ -50,8 +50,8 @@ describe("pinning: shipped workflows are fully SHA-pinned (VAL-SEC-038)", () => 
         .filter(({ ref }) => ref.startsWith("github/codeql-action/"))
         .map(({ ref, comment }) => ({ ref, comment }))
     ).toEqual([
-      { ref: `github/codeql-action/init@${CODEQL_V4}`, comment: "v4.39.5" },
-      { ref: `github/codeql-action/analyze@${CODEQL_V4}`, comment: "v4.39.5" },
+      { ref: `github/codeql-action/init@${CODEQL_V4}`, comment: "v4.39.6" },
+      { ref: `github/codeql-action/analyze@${CODEQL_V4}`, comment: "v4.39.6" },
     ]);
   });
 
