@@ -27,16 +27,18 @@ export function selectScheduledWorkRows(
   query: string,
   bindings: readonly unknown[]
 ): unknown[] {
-  const prefix = stringBinding(bindings[0]);
-  const kind = stringBinding(bindings[1]);
+  const hasPrefix = query.includes("prefix = ?");
+  const prefix = hasPrefix ? stringBinding(bindings[0]) : undefined;
+  const kindIndex = hasPrefix ? 1 : 0;
+  const kind = stringBinding(bindings[kindIndex]);
   const workId = query.includes("work_id = ?")
-    ? stringBinding(bindings[2])
+    ? stringBinding(bindings[kindIndex + 1])
     : undefined;
   const claimToken = query.includes("claim_token = ?")
-    ? stringBinding(bindings[3])
+    ? stringBinding(bindings[kindIndex + 2])
     : undefined;
   const dueBefore = query.includes("due_at <= ?")
-    ? numberBinding(bindings[2])
+    ? numberBinding(bindings[kindIndex + 1])
     : undefined;
   const limit = selectedLimit(query, bindings, {
     dueBefore,
@@ -48,7 +50,7 @@ export function selectScheduledWorkRows(
   return state.scheduledWork
     .filter(
       (row) =>
-        row.prefix === prefix &&
+        (prefix === undefined || row.prefix === prefix) &&
         row.kind === kind &&
         (workId === undefined || row.work_id === workId) &&
         (claimToken === undefined || row.claim_token === claimToken) &&

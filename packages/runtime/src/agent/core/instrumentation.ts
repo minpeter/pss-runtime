@@ -7,10 +7,7 @@ import {
 } from "../../thread/protocol/turn";
 
 export type AgentInstrumentationOperation =
-  | "follow-up"
-  | "resume"
-  | "send"
-  | "steer";
+  "follow-up" | "resume" | "send" | "steer";
 
 export interface AgentInstrumentationContext {
   readonly namespace?: string;

@@ -39,10 +39,12 @@ overrides:
   '@hono/node-server@>=2.0.0 <2.1.6': 2.1.11
   'hono@<4.13.16': 4.13.23
   'css-what@<8.1.0': 8.1.0
+  'semver@<5.7.3': 5.7.3
+  'semver@>=7.0.0 <7.8.6': 7.8.6
+  'parse5@>=7.0.0 <8.1.1': 8.1.1
   read-yaml-file: 2.1.0
-  typescript: ^7.0.2
-  rolldown-plugin-dts: 0.27.2
-  vite: 8.1.6
+  typescript: ^7.1.2
+  vite: 8.1.7
 auditConfig:
   ignoreGhsas:
     - GHSA-vfj7-8cjw-p6xm
@@ -58,28 +60,12 @@ allowBuilds:
 # Supply-chain guard: only install versions published at least this many minutes ago.
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
-  - '@minpeter/opensearch@0.1.3'
-  - 'cf@1.0.0'
-  - '@cloudflare/config@1.0.0'
-  - '@cloudflare/runtime-types@1.0.0'
-  - '@cloudflare/build-output-utils@1.0.0'
-  - '@cloudflare/vitest-plugin@1.11.1'
-  - 'miniflare@5.20261207.0'
-  - 'miniflare@5.20261207.1'
   - typescript
   - '@typescript/*'
   - rolldown-plugin-dts
 `;
 
 const EXPECTED_EXCLUDES = [
-  "@minpeter/opensearch@0.1.3",
-  "cf@1.0.0",
-  "@cloudflare/config@1.0.0",
-  "@cloudflare/runtime-types@1.0.0",
-  "@cloudflare/build-output-utils@1.0.0",
-  "@cloudflare/vitest-plugin@1.11.1",
-  "miniflare@5.20261207.0",
-  "miniflare@5.20261207.1",
   "typescript",
   "@typescript/*",
   "rolldown-plugin-dts",
@@ -136,7 +122,7 @@ describe("minimum release age policy", () => {
     const removed = EXPECTED_EXCLUDES.slice(1);
     expect(
       validateExcludeList(removed, EXPECTED_EXCLUDES).join("\n")
-    ).toContain('missing entry "@minpeter/opensearch@0.1.3"');
+    ).toContain('missing entry "typescript"');
     const broadened = [...EXPECTED_EXCLUDES, "left-pad"];
     expect(
       validateExcludeList(broadened, EXPECTED_EXCLUDES).join("\n")

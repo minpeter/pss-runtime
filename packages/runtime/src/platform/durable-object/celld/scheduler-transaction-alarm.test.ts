@@ -4,7 +4,10 @@ import type { DurableObjectTransactionStorage } from "../storage/durable-object/
 import { withTransaction } from "../storage/durable-object/sql-access";
 import { createCelldSqliteTestStorage } from "./celld-sqlite-test-storage";
 import { createCelldScheduler, listCelldScheduledRuns } from "./scheduler";
-import { ackCelldScheduledRun } from "./scheduler-claims";
+import {
+  ackCelldScheduledRun,
+  claimCelldScheduledRun,
+} from "./scheduler-claims";
 import type { CelldDurableObjectStorage } from "./scheduler-support";
 
 // createCelldSqliteTestStorage commits a transaction's own alarm writes on
@@ -88,6 +91,69 @@ describe("Celld scheduling with transactions that only expose setAlarm", () => {
       listCelldScheduledRuns(storage, { nowMs: 7 })
     ).resolves.toEqual(["fresh"]);
     await expect(storage.getAlarm()).resolves.toBe(7);
+  });
+
+  it("preserves an earlier alarm from another prefix when claiming or acking work", async () => {
+    // Given: prefix B has work due at t=50 while prefix A has work due at t=0 and t=500.
+    const storage = createCelldSqliteTestStorage();
+    const schedulerA = createCelldScheduler({
+      clock: () => 0,
+      prefix: "prefix-a",
+      storage,
+    });
+    const schedulerB = createCelldScheduler({
+      clock: () => 0,
+      prefix: "prefix-b",
+      storage,
+    });
+    await schedulerB.enqueueRun("b-early", { runAfterMs: 50 });
+    await schedulerA.enqueueRun("a-now", { runAfterMs: 0 });
+    await schedulerA.enqueueRun("a-late", { runAfterMs: 500 });
+
+    // When: prefix A claims its due work (moving its own due_at to 120_000).
+    const claim = await claimCelldScheduledRun(storage, "a-now", {
+      leaseMs: 120_000,
+      nowMs: 0,
+      prefix: "prefix-a",
+    });
+    expect(claim).toEqual(expect.any(String));
+
+    // Then: prefix B's earlier alarm at t=50 is preserved instead of overwritten.
+    await expect(storage.getAlarm()).resolves.toBe(50);
+
+    // When: prefix A acks all of its work (leaving prefix A empty).
+    await ackCelldScheduledRun(storage, "a-now", {
+      claimToken: claim,
+      prefix: "prefix-a",
+    });
+    await expect(storage.getAlarm()).resolves.toBe(50);
+    await ackCelldScheduledRun(storage, "a-late", { prefix: "prefix-a" });
+
+    // Then: prefix B's alarm at t=50 is still intact (not deleted or postponed).
+    await expect(storage.getAlarm()).resolves.toBe(50);
+  });
+
+  it("preserves an external non-table earlier alarm when claiming scheduled work", async () => {
+    // Given: an external alarm at t=50 and prefix A work due at t=0.
+    const storage = createCelldSqliteTestStorage();
+    const scheduler = createCelldScheduler({
+      clock: () => 0,
+      prefix: "prefix-a",
+      storage,
+    });
+    await scheduler.enqueueRun("a-now", { runAfterMs: 0 });
+    await storage.setAlarm(50);
+
+    // When: claiming moves a-now's due_at from 0 to 120_000.
+    const claim = await claimCelldScheduledRun(storage, "a-now", {
+      leaseMs: 120_000,
+      nowMs: 0,
+      prefix: "prefix-a",
+    });
+    expect(claim).toEqual(expect.any(String));
+
+    // Then: the external alarm at t=50 is not postponed to 120_000.
+    await expect(storage.getAlarm()).resolves.toBe(50);
   });
 });
 

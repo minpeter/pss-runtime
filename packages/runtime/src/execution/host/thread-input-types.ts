@@ -3,10 +3,7 @@ import type { UserInput } from "../../thread/protocol/events";
 export type ThreadInputKind = "follow-up" | "send" | "steer";
 export type ThreadInputStatus = "acked" | "claiming" | "pending" | "promoted";
 export type ThreadInputBoundary =
-  | "step-end"
-  | "step-start"
-  | "turn-idle"
-  | "turn-start";
+  "step-end" | "step-start" | "turn-idle" | "turn-start";
 export type ThreadInputPlacement = "step-end" | "step-start" | "turn-start";
 
 export interface ThreadInputRecord {

@@ -349,11 +349,14 @@
       "value traceAgentTurn"
     ],
     "./platform/durable-object": [
+      "type DurableObjectAttachmentStore",
+      "type DurableObjectExecutionStore",
       "type DurableObjectScheduledThreadPrompt",
       "type DurableObjectStorage",
       "type DurableObjectStorageHostOptions",
       "type DurableObjectTransactionStorage",
       "type DurableObjectTransactionalScheduler",
+      "type InMemoryDurableObjectStorage",
       "type ResolvedStoragePayloadPolicy",
       "type SqlStorage",
       "type SqlStorageCursorLike",

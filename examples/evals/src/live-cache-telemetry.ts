@@ -104,7 +104,9 @@ async function runModel({
 }: {
   readonly modelId: string;
   readonly prefixLines: number;
-  readonly provider: ReturnType<typeof createOpenAICompatible>;
+  readonly provider: (
+    modelId: string
+  ) => ReturnType<ReturnType<typeof createOpenAICompatible>>;
   readonly turns: number;
   readonly warmupRuns: number;
 }): Promise<LiveModelResult> {

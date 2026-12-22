@@ -265,8 +265,7 @@ export interface CodingAgentExtensionModule {
 }
 
 export type CodingAgentExtensionInput =
-  | CodingAgentExtension
-  | CodingAgentExtensionModule;
+  CodingAgentExtension | CodingAgentExtensionModule;
 
 export interface CodingAgentExtensionHostOptions {
   readonly config?: Readonly<

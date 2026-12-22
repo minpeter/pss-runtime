@@ -3,7 +3,7 @@ import {
   TURN_LEASE_MS,
   TURN_LEASE_RENEW_MS,
 } from "../../execution/host/lease-owner";
-import { transitionTurn } from "../../execution/host/turn-status";
+import { transitionTurnInStore } from "../../execution/host/turn-status";
 import { TurnTransitionConflictError } from "../../execution/host/turn-transition-conflict";
 import type { HostStore, TurnLease } from "../../execution/host/types";
 import { closeRuntimeInput } from "../input/runtime-input";
@@ -14,9 +14,7 @@ import type { ProcessQueuedInputOptions } from "./turn-processor-options";
 import { unrefTimer } from "./unref-timer";
 
 export type TurnOwnershipLossReason =
-  | "lease-conflict"
-  | "not-found"
-  | "status-conflict";
+  "lease-conflict" | "not-found" | "status-conflict";
 
 /** Another owner replaced the run's lease, settled it, or deleted it. */
 export class TurnOwnershipLostError extends Error {
@@ -86,11 +84,9 @@ export function startTurnLeaseHeartbeat({
       runId,
       update: { lease: next, status: "running" as const },
     };
-    let result: Awaited<ReturnType<typeof transitionTurn>>;
+    let result: Awaited<ReturnType<typeof transitionTurnInStore>>;
     try {
-      result = store.turns.transition
-        ? await transitionTurn(store.turns, renewal)
-        : await store.transaction((tx) => transitionTurn(tx.turns, renewal));
+      result = await transitionTurnInStore(store, renewal);
     } catch {
       schedule();
       return;

@@ -41,7 +41,5 @@ export interface UserMessage {
 
 export type UserInput = UserMessage | UserText;
 export type AgentInput =
-  | readonly string[]
-  | readonly UserMessageContentPart[]
-  | string;
+  readonly string[] | readonly UserMessageContentPart[] | string;
 export type ThreadInput = AgentInput;

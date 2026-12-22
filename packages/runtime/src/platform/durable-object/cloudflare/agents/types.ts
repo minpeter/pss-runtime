@@ -4,12 +4,7 @@ import type { DurableObjectStorage as CloudflareDurableObjectStorage } from "../
 import type { CloudflareAgentsFiberPayload } from "./payload";
 
 export type CloudflareAgentsFiberStatus =
-  | "aborted"
-  | "completed"
-  | "error"
-  | "interrupted"
-  | "pending"
-  | "running";
+  "aborted" | "completed" | "error" | "interrupted" | "pending" | "running";
 
 export interface CloudflareAgentsFiberContext {
   readonly id: string;
@@ -135,8 +130,7 @@ export interface CloudflareAgentsThreadPromptContext {
 }
 
 export type CloudflareAgentsRunContext =
-  | CloudflareAgentsScheduledRunContext
-  | CloudflareAgentsThreadPromptContext;
+  CloudflareAgentsScheduledRunContext | CloudflareAgentsThreadPromptContext;
 
 export type CloudflareAgentsEventHandler = (
   context: CloudflareAgentsRunContext,
@@ -182,10 +176,7 @@ export type CloudflareAgentsResumeRun = (
 ) => Promise<AgentTurn | null>;
 
 export type CloudflareAgentsRetryReason =
-  | "deadline"
-  | "error"
-  | "event-budget"
-  | "not-claimable";
+  "deadline" | "error" | "event-budget" | "not-claimable";
 
 export type CloudflareAgentsRetryFiber = (
   payload: CloudflareAgentsFiberPayload,

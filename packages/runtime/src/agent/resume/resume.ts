@@ -3,7 +3,7 @@ import {
   processLeaseOwner,
   TURN_LEASE_MS,
 } from "../../execution/host/lease-owner";
-import { transitionTurn } from "../../execution/host/turn-status";
+import { transitionTurnInStore } from "../../execution/host/turn-status";
 import { TurnTransitionConflictError } from "../../execution/host/turn-transition-conflict";
 import type {
   AgentHost,
@@ -245,7 +245,7 @@ export async function completeNotificationRun(
     return;
   }
 
-  const transition = await transitionTurn(host.store.turns, {
+  const transition = await transitionTurnInStore(host.store, {
     expected: { leaseId, status: run.status },
     runId,
     update: { status: "completed" },

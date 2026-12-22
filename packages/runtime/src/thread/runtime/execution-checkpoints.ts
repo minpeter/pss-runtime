@@ -178,8 +178,7 @@ function completedToolCallsThrough(
 
 /** The outcome recovery gives a call the crashed step left unfinished. */
 export type RecoveredToolOutcome =
-  | { readonly errorText: string }
-  | { readonly output: unknown };
+  { readonly errorText: string } | { readonly output: unknown };
 
 /** Run tool context that journals the current step's tool round. */
 export interface ThreadToolExecutionContext

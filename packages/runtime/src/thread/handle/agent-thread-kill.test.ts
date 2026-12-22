@@ -109,4 +109,22 @@ describe("killAgentThread", () => {
     await first;
     expect(context.terminal.state.tag).toBe("killed");
   });
+
+  it("stays non-open and allows retrying kill when teardown fails", async () => {
+    const context = createContext();
+    const failure = new Error("transient teardown failure");
+    context.inputAdmissionQueue = Promise.reject(failure);
+
+    await expect(killAgentThread(context)).rejects.toBe(failure);
+
+    // Destructive teardown (`lifetime.abort()`, `revokeContinuation()`) already
+    // ran, so the thread must not revert to `open` as a zombie handle.
+    expect(context.terminal.state.tag).toBe("kill-failed");
+    expect(context.lifetime.signal.aborted).toBe(true);
+
+    // Clearing the transient failure allows retrying kill() to completion.
+    context.inputAdmissionQueue = Promise.resolve();
+    await expect(killAgentThread(context)).resolves.toBeUndefined();
+    expect(context.terminal.state.tag).toBe("killed");
+  });
 });

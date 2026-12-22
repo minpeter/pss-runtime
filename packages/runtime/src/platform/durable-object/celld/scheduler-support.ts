@@ -11,6 +11,7 @@ import { withTransaction } from "../storage/durable-object/sql-access";
 import {
   insertScheduledWorkInTransaction,
   selectNextScheduledWork,
+  selectNextScheduledWorkAcrossPrefixes,
   selectScheduledWorkDue,
 } from "../storage/sqlite/scheduled-work-table";
 
@@ -21,9 +22,7 @@ export const THREAD_PROMPT_KIND = "celld-thread-prompt";
 export const storageOperations = new WeakMap<object, Promise<void>>();
 
 export type CelldScheduledWorkKind =
-  | typeof BACKSTOP_KIND
-  | typeof RUN_KIND
-  | typeof THREAD_PROMPT_KIND;
+  typeof BACKSTOP_KIND | typeof RUN_KIND | typeof THREAD_PROMPT_KIND;
 
 /** A due backstop check of a started run. */
 export interface CelldScheduledBackstop {
@@ -168,14 +167,17 @@ export function listDueWork<T>(
  */
 export async function armNextAlarm(
   storage: CelldDurableObjectStorage,
-  prefix: string,
+  _prefix: string,
   mutate?: (transaction: DurableObjectTransactionStorage) => Promise<void>
 ): Promise<void> {
   const afterCommit = await withTransaction(
     storage,
     async (transaction): Promise<(() => Promise<void>) | undefined> => {
       await mutate?.(transaction);
-      const dueAtMs = earliestDueAt(transaction, prefix);
+      // Durable Object alarms are shared across prefixes in the same storage;
+      // always compute the earliest persisted due time across all prefixes so
+      // one prefix never postpones or deletes another prefix's alarm.
+      const dueAtMs = earliestDueAtAllPrefixes(transaction);
       if (dueAtMs === undefined) {
         await transaction.deleteAlarm?.();
         return;
@@ -202,6 +204,17 @@ function earliestDueAt(
   const kinds = [BACKSTOP_KIND, RUN_KIND, THREAD_PROMPT_KIND] as const;
   const values = kinds.flatMap((kind) => {
     const row = selectNextScheduledWork(transaction, prefix, kind);
+    return typeof row?.due_at === "number" ? [row.due_at] : [];
+  });
+  return values.length === 0 ? undefined : Math.min(...values);
+}
+
+function earliestDueAtAllPrefixes(
+  transaction: DurableObjectTransactionStorage
+): number | undefined {
+  const kinds = [BACKSTOP_KIND, RUN_KIND, THREAD_PROMPT_KIND] as const;
+  const values = kinds.flatMap((kind) => {
+    const row = selectNextScheduledWorkAcrossPrefixes(transaction, kind);
     return typeof row?.due_at === "number" ? [row.due_at] : [];
   });
   return values.length === 0 ? undefined : Math.min(...values);

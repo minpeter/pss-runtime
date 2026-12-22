@@ -5,8 +5,7 @@ export interface JsonlDecoderOptions {
 }
 
 export type JsonlDecodeResult =
-  | { readonly value: unknown }
-  | { readonly error: JsonlFrameError };
+  { readonly value: unknown } | { readonly error: JsonlFrameError };
 
 export class JsonlFrameError extends Error {
   constructor(message: string, options?: ErrorOptions) {

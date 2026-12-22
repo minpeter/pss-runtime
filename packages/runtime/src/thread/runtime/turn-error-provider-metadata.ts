@@ -47,8 +47,7 @@ export interface TransportErrorFields {
 }
 
 type ProviderMetadataResult =
-  | TurnErrorMetadataV1
-  | typeof PROVIDER_METADATA_FAILED;
+  TurnErrorMetadataV1 | typeof PROVIDER_METADATA_FAILED;
 type RetryAfterResult = number | undefined | typeof PROVIDER_METADATA_FAILED;
 
 const safeRead = <T>(read: () => T): T | typeof PROVIDER_METADATA_FAILED => {

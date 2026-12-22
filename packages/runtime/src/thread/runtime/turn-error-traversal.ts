@@ -10,9 +10,7 @@ export const TRAVERSAL_COMPLETE = Symbol("complete");
 export const TRAVERSAL_FAILED = Symbol("failed");
 
 export type TraversalResult<T> =
-  | T
-  | typeof TRAVERSAL_COMPLETE
-  | typeof TRAVERSAL_FAILED;
+  T | typeof TRAVERSAL_COMPLETE | typeof TRAVERSAL_FAILED;
 
 const safeRead = <T>(read: () => T): T | typeof TRAVERSAL_FAILED => {
   try {

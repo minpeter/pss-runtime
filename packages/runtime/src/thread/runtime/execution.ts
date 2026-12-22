@@ -5,7 +5,10 @@ import {
   TURN_LEASE_MS,
 } from "../../execution/host/lease-owner";
 import { createThreadExecutionRunId } from "../../execution/host/thread-execution-run-id";
-import { transitionTurn } from "../../execution/host/turn-status";
+import {
+  transitionTurn,
+  transitionTurnInStore,
+} from "../../execution/host/turn-status";
 import { TurnTransitionConflictError } from "../../execution/host/turn-transition-conflict";
 import type {
   AgentHost,
@@ -176,7 +179,7 @@ export async function startThreadExecutionRun({
       // The turn never starts: free its run, unleased, for another attempt.
       heartbeat?.release();
       try {
-        await transitionTurn(executionHost.store.turns, {
+        await transitionTurnInStore(executionHost.store, {
           expected: { leaseId, status: "running" },
           runId,
           update: { lease: null, status: "queued" },
@@ -361,9 +364,13 @@ async function startWithBackstop(
   readonly record: TurnRecord;
   readonly scheduleAfterStart?: () => Promise<void>;
 }> {
-  const { scheduler } = executionHost;
+  const { scheduler, store } = executionHost;
   if (!scheduler.scheduleBackstop) {
-    return { record: await start(executionHost.store.turns) };
+    return {
+      record: store.turns.transition
+        ? await start(store.turns)
+        : await store.transaction((tx) => start(tx.turns)),
+    };
   }
   const backstop = { runAfterMs: TURN_BACKSTOP_DELAY_MS, threadKey };
   const started = await executionHost.store.transaction(async (tx) => {
@@ -410,7 +417,7 @@ export async function cancelThreadExecutionRun({
   if (!run || isTerminalTurnStatus(run.status)) {
     return;
   }
-  const transition = await transitionTurn(executionHost.store.turns, {
+  const transition = await transitionTurnInStore(executionHost.store, {
     expected: {
       leaseId: cancellation.kind === "owned" ? cancellation.leaseId : null,
       status: run.status,

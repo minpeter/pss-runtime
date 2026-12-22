@@ -13,11 +13,15 @@ import {
   type ToolStepJournal,
   toolStepJournal,
 } from "../../execution/host/tool-step-journal";
-import { transitionTurn } from "../../execution/host/turn-status";
+import {
+  transitionTurn,
+  transitionTurnInStore,
+} from "../../execution/host/turn-status";
 import { TurnTransitionConflictError } from "../../execution/host/turn-transition-conflict";
 import type {
   AgentHost,
   Checkpoint,
+  HostStore,
   TurnRecord,
   TurnStore,
 } from "../../execution/host/types";
@@ -291,8 +295,8 @@ async function tryEnqueuePendingDurableInputForRun(
     if (resumable && executionRun && host) {
       // Hand off exactly like send(): the input claim is the only ownership
       // token, so a later orphan drain can start the unleased run.
-      await releaseClaimedContinuationRun(
-        host.store.turns,
+      await releaseClaimedContinuationRunInStore(
+        host.store,
         { runId: executionRun.runId, status: "leased" },
         executionRun.leaseId ?? null
       );
@@ -311,7 +315,7 @@ async function tryEnqueuePendingDurableInputForRun(
     ) {
       // The run's own input is settled, so newer pending input supersedes
       // it. A run still waiting on its own input is queued behind instead.
-      await supersedeExecutionRun(host.store.turns, executionRun);
+      await supersedeExecutionRun(host.store, executionRun);
     }
     throw busyError("Thread has queued durable work.");
   }
@@ -349,8 +353,9 @@ async function cancelSupersededExecutionRun(
   context: AgentThreadContext,
   executionRun: QueuedThreadExecutionRun
 ): Promise<void> {
-  const turns = context.execution.executionHost?.store.turns;
-  if (!turns?.listByThreadKey) {
+  const store = context.execution.executionHost?.store;
+  const turns = store?.turns;
+  if (!(store && turns?.listByThreadKey)) {
     return;
   }
   const latestRun = latestRecoverableRun(
@@ -360,7 +365,7 @@ async function cancelSupersededExecutionRun(
   if (!latestRun || latestRun.runId === executionRun.runId) {
     return;
   }
-  await supersedeExecutionRun(turns, executionRun);
+  await supersedeExecutionRun(store, executionRun);
 }
 
 async function executionRunHasPendingInput(
@@ -398,10 +403,10 @@ async function executionRunHasPendingInput(
 }
 
 async function supersedeExecutionRun(
-  turns: TurnStore,
+  store: Pick<HostStore, "transaction" | "turns">,
   executionRun: QueuedThreadExecutionRun
 ): Promise<never> {
-  const cancelled = await transitionTurn(turns, {
+  const cancelled = await transitionTurnInStore(store, {
     expected: { leaseId: executionRun.leaseId ?? null, status: "leased" },
     runId: executionRun.runId,
     update: { lease: null, status: "cancelled" },
@@ -503,8 +508,8 @@ async function recoverPersistedThreadContinuation(
     return turn;
   } catch (error) {
     if (!(error instanceof ToolExecutionNeedsRecoveryError)) {
-      await releaseClaimedContinuationRun(
-        turns,
+      await releaseClaimedContinuationRunInStore(
+        host.store,
         claimed.record,
         claimed.lease.leaseId
       ).catch(() => undefined);
@@ -542,7 +547,7 @@ async function prepareClaimedContinuation(
     }
   }
   const committedHistory = context.state.modelSnapshot();
-  const turns = context.execution.executionHost?.store.turns;
+  const store = context.execution.executionHost?.store;
   const journal = toolStepJournal(checkpoint);
   const evidence = journal
     ? evaluateToolStepJournal(checkpoint, journal, context.state.history)
@@ -551,8 +556,8 @@ async function prepareClaimedContinuation(
   if (firstUnrestorable) {
     // A completed result that is neither committed nor journaled cannot be
     // restored; resuming without it would let the model repeat its effects.
-    if (turns) {
-      await transitionTurn(turns, {
+    if (store) {
+      await transitionTurnInStore(store, {
         expected: { leaseId: executionRun.leaseId ?? null, status: "leased" },
         runId: executionRun.runId,
         update: { lease: null, status: "needs-recovery" },
@@ -576,8 +581,8 @@ async function prepareClaimedContinuation(
           evidence.latestResultCommitted
         );
   if (history.length === 0) {
-    if (turns) {
-      await transitionTurn(turns, {
+    if (store) {
+      await transitionTurnInStore(store, {
         expected: {
           leaseId: executionRun.leaseId ?? null,
           status: "leased",
@@ -591,9 +596,9 @@ async function prepareClaimedContinuation(
   context.state.setContinuationCheckpoint(history);
   const continuation = context.state.continuationCheckpoint();
   if (!continuation) {
-    if (turns && executionRun.leaseId) {
-      await releaseClaimedContinuationRun(
-        turns,
+    if (store && executionRun.leaseId) {
+      await releaseClaimedContinuationRunInStore(
+        store,
         { runId: executionRun.runId, status: "leased" },
         executionRun.leaseId
       );
@@ -678,7 +683,7 @@ export async function verifyClaimedRunCheckpoint(
   signal?: AbortSignal
 ): Promise<Checkpoint | null> {
   return await loadCheckedCheckpoint(host, record.runId, signal, async () => {
-    await transitionTurn(host.store.turns, {
+    await transitionTurnInStore(host.store, {
       expected: { leaseId, status: record.status },
       runId: record.runId,
       update: { lease: null, status: "needs-recovery" },
@@ -722,6 +727,25 @@ export async function releaseClaimedContinuationRun(
   leaseId: string | null
 ): Promise<void> {
   const transition = await transitionTurn(turns, {
+    expected: { leaseId, status: record.status },
+    runId: record.runId,
+    update: { lease: null, status: "queued" },
+  });
+  if (!transition.ok) {
+    throw new TurnTransitionConflictError(
+      record.runId,
+      "requeue",
+      transition.reason
+    );
+  }
+}
+
+async function releaseClaimedContinuationRunInStore(
+  store: Pick<HostStore, "transaction" | "turns">,
+  record: Pick<TurnRecord, "runId" | "status">,
+  leaseId: string | null
+): Promise<void> {
+  const transition = await transitionTurnInStore(store, {
     expected: { leaseId, status: record.status },
     runId: record.runId,
     update: { lease: null, status: "queued" },
