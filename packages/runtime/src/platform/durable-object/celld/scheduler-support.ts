@@ -22,9 +22,7 @@ export const THREAD_PROMPT_KIND = "celld-thread-prompt";
 export const storageOperations = new WeakMap<object, Promise<void>>();
 
 export type CelldScheduledWorkKind =
-  | typeof BACKSTOP_KIND
-  | typeof RUN_KIND
-  | typeof THREAD_PROMPT_KIND;
+  typeof BACKSTOP_KIND | typeof RUN_KIND | typeof THREAD_PROMPT_KIND;
 
 /** A due backstop check of a started run. */
 export interface CelldScheduledBackstop {

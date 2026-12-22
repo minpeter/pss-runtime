@@ -37,8 +37,7 @@ export interface CloudflareAgentsThreadFiberPayload {
 }
 
 export type CloudflareAgentsFiberPayload =
-  | CloudflareAgentsRunFiberPayload
-  | CloudflareAgentsThreadFiberPayload;
+  CloudflareAgentsRunFiberPayload | CloudflareAgentsThreadFiberPayload;
 
 export function snapshotCloudflareAgentsFiberPayload(
   payload: CloudflareAgentsFiberPayload

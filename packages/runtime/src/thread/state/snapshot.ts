@@ -27,9 +27,7 @@ export interface AgentThreadSnapshotV3 {
 }
 
 export type AgentThreadSnapshot =
-  | AgentThreadSnapshotV1
-  | AgentThreadSnapshotV2
-  | AgentThreadSnapshotV3;
+  AgentThreadSnapshotV1 | AgentThreadSnapshotV2 | AgentThreadSnapshotV3;
 
 export interface DecodedThreadState {
   readonly appliedMigrations: Readonly<Record<string, number>>;

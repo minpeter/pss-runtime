@@ -24,12 +24,7 @@ const REPLAY_INPUT = JSON.stringify({ channel: VALID_CHANNEL });
 const SUBMIT_BODY = { channel: VALID_CHANNEL, text: "hello" };
 
 type DoMode =
-  | "fail"
-  | "invalid-payload"
-  | "non-ok"
-  | "rpc"
-  | "sse"
-  | "undefined";
+  "fail" | "invalid-payload" | "non-ok" | "rpc" | "sse" | "undefined";
 
 const durableObjectMock = vi.hoisted((): { mode: DoMode } => ({ mode: "rpc" }));
 

@@ -24,8 +24,7 @@ export interface SessionChangeEvent {
 }
 
 export type SessionGuardDecision =
-  | undefined
-  | { readonly cancel?: boolean; readonly reason?: string };
+  undefined | { readonly cancel?: boolean; readonly reason?: string };
 
 export interface CodingAgentSessionGuard {
   beforeFork?(

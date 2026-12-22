@@ -180,7 +180,9 @@ async function runAttempt({
   readonly disableThinking: boolean;
   readonly format: EditFormat;
   readonly model: string;
-  readonly provider: ReturnType<typeof createOpenAICompatible>;
+  readonly provider: (
+    modelId: string
+  ) => ReturnType<ReturnType<typeof createOpenAICompatible>>;
   readonly recoveryAttempts: number;
   readonly requestAttempts: number;
   readonly requestTimeoutMs: number;

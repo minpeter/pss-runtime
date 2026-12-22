@@ -11,9 +11,7 @@ export type ThreadTokenEstimator = (
 export type AgentCompactionReason = "completed-turn" | "manual" | "overflow";
 
 export type AgentCompactionModelContextProvenance =
-  | "standard"
-  | "transformed"
-  | "unknown";
+  "standard" | "transformed" | "unknown";
 
 export type ManualThreadCompactionResult =
   | { readonly status: "compacted" }

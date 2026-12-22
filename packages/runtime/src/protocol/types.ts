@@ -57,9 +57,7 @@ export interface ProtocolEvent {
 
 export type ProtocolResponse = ProtocolFailure | ProtocolSuccess;
 export type ProtocolMessage =
-  | ProtocolEvent
-  | ProtocolRequest
-  | ProtocolResponse;
+  ProtocolEvent | ProtocolRequest | ProtocolResponse;
 
 export class ProtocolRpcError extends Error {
   readonly code: number;
