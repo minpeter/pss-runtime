@@ -127,34 +127,29 @@ function isDisallowedEchoChar(codePoint: number): boolean {
   );
 }
 
-function skipAnsiEscape(text: string, index: number): number {
-  const next = text.charCodeAt(index + 1);
-  if (next === 0x5b) {
-    let cursor = index + 2;
-    while (cursor < text.length) {
-      const ch = text.charCodeAt(cursor);
-      cursor += 1;
-      if (ch >= 0x40 && ch <= 0x7e) {
-        return cursor;
+function findEscapeSequenceEnd(text: string, escIndex: number): number {
+  const lead = text[escIndex + 1];
+  if (lead === "[") {
+    for (let pos = escIndex + 2; pos < text.length; pos += 1) {
+      const code = text.charCodeAt(pos);
+      if (code >= 0x40 && code <= 0x7e) {
+        return pos + 1;
       }
     }
-    return cursor;
+    return text.length;
   }
-  if (next === 0x5d) {
-    let cursor = index + 2;
-    while (cursor < text.length) {
-      const ch = text.charCodeAt(cursor);
-      if (ch === 0x07) {
-        return cursor + 1;
-      }
-      if (ch === 0x1b && text.charCodeAt(cursor + 1) === 0x5c) {
-        return cursor + 2;
-      }
-      cursor += 1;
+  if (lead === "]") {
+    const belIndex = text.indexOf("\u0007", escIndex + 2);
+    const stIndex = text.indexOf("\u001b\\", escIndex + 2);
+    if (belIndex !== -1 && (stIndex === -1 || belIndex < stIndex)) {
+      return belIndex + 1;
     }
-    return cursor;
+    if (stIndex !== -1) {
+      return stIndex + 2;
+    }
+    return text.length;
   }
-  return index + 1;
+  return escIndex + 1;
 }
 
 function sanitizeEcho(text: string, maxLength = 40): string {
@@ -164,7 +159,7 @@ function sanitizeEcho(text: string, maxLength = 40): string {
     const cp = text.codePointAt(index) ?? 0;
     const step = cp > 0xff_ff ? 2 : 1;
     if (cp === 0x1b) {
-      index = skipAnsiEscape(text, index);
+      index = findEscapeSequenceEnd(text, index);
       continue;
     }
     const ch = text.slice(index, index + step);

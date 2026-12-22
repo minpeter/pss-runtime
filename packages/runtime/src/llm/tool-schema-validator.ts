@@ -1470,7 +1470,7 @@ function validateObjectConstraints(
   }
 }
 
-function resolveLocalRef(
+export function resolveLocalRef(
   rootSchema: Record<string, unknown>,
   ref: string
 ): Record<string, unknown> | undefined {

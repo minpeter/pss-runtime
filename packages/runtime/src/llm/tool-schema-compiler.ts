@@ -8,6 +8,7 @@ import {
   sanitizeUntrustedToolText,
 } from "./tool-schema-canonical";
 import {
+  resolveLocalRef,
   SourceSchemaValidationError,
   type SourceSchemaValidationResult,
   validateAgainstSourceSchema,
@@ -1132,52 +1133,13 @@ function compileObjectSection(
   out.required = compiledRequired;
 }
 
-function resolveLocalSchemaRef(
-  rootSchema: Record<string, unknown>,
-  ref: string
-): Record<string, unknown> | undefined {
-  if (ref === "#") {
-    return rootSchema;
-  }
-  if (!ref.startsWith("#/")) {
-    return;
-  }
-  const segments = ref
-    .slice(2)
-    .split("/")
-    .map((segment) => segment.replace(/~1/g, "/").replace(/~0/g, "~"));
-  let current: unknown = rootSchema;
-  for (const segment of segments) {
-    if (
-      segment === "__proto__" ||
-      segment === "constructor" ||
-      segment === "prototype"
-    ) {
-      return;
-    }
-    if (Array.isArray(current)) {
-      const index = Number(segment);
-      if (!Number.isInteger(index) || index < 0 || index >= current.length) {
-        return;
-      }
-      current = current[index];
-      continue;
-    }
-    if (!(isRecord(current) && Object.hasOwn(current, segment))) {
-      return;
-    }
-    current = current[segment];
-  }
-  return isRecord(current) ? current : undefined;
-}
-
 function schemaPermitsNull(
   schema: Record<string, unknown>,
   rootSchema: Record<string, unknown>,
   visitedRefs: ReadonlySet<string> = new Set()
 ): boolean {
   if (typeof schema.$ref === "string" && !visitedRefs.has(schema.$ref)) {
-    const resolved = resolveLocalSchemaRef(rootSchema, schema.$ref);
+    const resolved = resolveLocalRef(rootSchema, schema.$ref);
     if (resolved) {
       const nextVisited = new Set(visitedRefs);
       nextVisited.add(schema.$ref);
@@ -1381,7 +1343,7 @@ function decodeCombinatorBranches(
   let currentValue = initialValue;
 
   if (typeof schema.$ref === "string" && !visitedRefs.has(schema.$ref)) {
-    const resolved = resolveLocalSchemaRef(rootSchema, schema.$ref);
+    const resolved = resolveLocalRef(rootSchema, schema.$ref);
     if (resolved) {
       const nextVisited = new Set(visitedRefs);
       nextVisited.add(schema.$ref);
