@@ -1,4 +1,4 @@
-import { jsonSchema, tool } from "ai";
+import { asSchema, jsonSchema, tool } from "ai";
 import { convertArrayToReadableStream } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { Agent } from "../agent/core/agent";
@@ -510,10 +510,13 @@ describe("tool-schema 4-layer compiler conformance (Group A & D)", () => {
     const redosValidated = validateAgainstSourceSchema(redosSchema, {
       text: "aaaaaaaaaaaaaaaaaaaaaaaa!",
     });
-    expect(redosValidated.ok).toBe(false);
-    if (!redosValidated.ok) {
-      expect(redosValidated.issues[0]?.code).toBe("UNSAFE_REGEX_PATTERN");
-    }
+    expect(redosValidated.ok).toBe(true);
+    expect(redosValidated.warnings).toContainEqual(
+      expect.objectContaining({
+        code: "UNSAFE_REGEX_PATTERN",
+        path: "$.properties.text.pattern",
+      })
+    );
 
     const bloated = {
       additionalProperties: false,
@@ -778,7 +781,7 @@ describe("Layer 4 runtime validation & end-to-end recovery loop", () => {
     }
   });
 
-  it("supports createStrictToolInputSchema helper with null-sentinel decoding", () => {
+  it("supports createStrictToolInputSchema helper with null-sentinel decoding", async () => {
     const schema = createStrictToolInputSchema<{
       readonly limit?: number;
       readonly query: string;
@@ -794,6 +797,434 @@ describe("Layer 4 runtime validation & end-to-end recovery loop", () => {
       },
       { targetId: "openai.chat.function.strict" }
     );
-    expect(schema).toBeDefined();
+    const resolved = asSchema(schema);
+    expect(resolved.validate).toBeTypeOf("function");
+
+    const decodedNull = await resolved.validate?.({
+      limit: null,
+      query: "keyboard",
+    });
+    expect(decodedNull).toEqual({
+      success: true,
+      value: { query: "keyboard" },
+    });
+
+    const withLimit = await resolved.validate?.({
+      limit: 5,
+      query: "keyboard",
+    });
+    expect(withLimit).toEqual({
+      success: true,
+      value: { limit: 5, query: "keyboard" },
+    });
+
+    const invalid = await resolved.validate?.({
+      limit: 99,
+      query: "keyboard",
+    });
+    expect(invalid?.success).toBe(false);
+  });
+
+  it("allows root $ref '#' and URI $id, validates slugs & Unicode \\p{L}, and skips ReDoS patterns with warnings", () => {
+    const recursiveTreeSchema = {
+      $id: "https://schemas.example.org/tree-node.schema.json",
+      additionalProperties: false,
+      properties: {
+        child: { $ref: "#" },
+        slug: { pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$", type: "string" },
+        word: { pattern: "^\\p{L}+(?:-[\\p{L}]+)*$", type: "string" },
+      },
+      required: ["slug"],
+      type: "object",
+    };
+
+    const okTree = validateAgainstSourceSchema(recursiveTreeSchema, {
+      child: { slug: "leaf-node-2", word: "한글-café" },
+      slug: "root-node-1",
+      word: "hello-world",
+    });
+    expect(okTree).toEqual({
+      ok: true,
+      value: {
+        child: { slug: "leaf-node-2", word: "한글-café" },
+        slug: "root-node-1",
+        word: "hello-world",
+      },
+    });
+    expect(
+      validateAgainstSourceSchema(recursiveTreeSchema, {
+        slug: "Bad Slug!",
+      }).ok
+    ).toBe(false);
+    expect(
+      validateAgainstSourceSchema(recursiveTreeSchema, {
+        slug: "valid-slug",
+        word: "12345",
+      }).ok
+    ).toBe(false);
+
+    // Catastrophic / polynomial ReDoS patterns must be skipped with warning, never bricking calls.
+    for (const badPattern of [
+      "^((a+))+$",
+      "^(a|a)*$",
+      "(a{1,5}){1,5}",
+      "\\w+\\w+x",
+    ]) {
+      const res = validateAgainstSourceSchema(
+        {
+          additionalProperties: false,
+          properties: { text: { pattern: badPattern, type: "string" } },
+          required: ["text"],
+          type: "object",
+        },
+        { text: `${"a".repeat(32)}!` }
+      );
+      expect(res.ok).toBe(true);
+      expect(res.warnings).toContainEqual(
+        expect.objectContaining({ code: "UNSAFE_REGEX_PATTERN" })
+      );
+    }
+  });
+
+  it("evaluates patternProperties before additionalProperties: false and enforces not/minProperties/maxProperties/prefixItems", () => {
+    const schema = {
+      additionalProperties: false,
+      maxProperties: 3,
+      minProperties: 1,
+      patternProperties: {
+        "^x-[a-z]+$": { type: "integer" },
+      },
+      properties: {
+        pair: {
+          items: false,
+          prefixItems: [{ type: "string" }, { type: "integer" }],
+          type: "array",
+        },
+        role: {
+          not: { const: "root" },
+          type: "string",
+        },
+      },
+      type: "object",
+    };
+
+    expect(
+      validateAgainstSourceSchema(schema, {
+        pair: ["ok", 2],
+        role: "member",
+        "x-score": 42,
+      }).ok
+    ).toBe(true);
+
+    expect(validateAgainstSourceSchema(schema, { "x-score": "bad" }).ok).toBe(
+      false
+    );
+    expect(validateAgainstSourceSchema(schema, { unknown: 1 }).ok).toBe(false);
+    expect(validateAgainstSourceSchema(schema, {}).ok).toBe(false);
+    expect(
+      validateAgainstSourceSchema(schema, {
+        "x-a": 1,
+        "x-b": 2,
+        "x-c": 3,
+        "x-d": 4,
+      }).ok
+    ).toBe(false);
+    expect(validateAgainstSourceSchema(schema, { role: "root" }).ok).toBe(
+      false
+    );
+    expect(
+      validateAgainstSourceSchema(schema, { pair: ["ok", 2, "extra"] }).ok
+    ).toBe(false);
+    expect(
+      validateAgainstSourceSchema(schema, { pair: ["ok", "wrong"] }).ok
+    ).toBe(false);
+  });
+
+  it("validates strict RFC 3339 date/time/date-time and node:net IPv6 formats", () => {
+    const schema = {
+      additionalProperties: false,
+      properties: {
+        d: { format: "date", type: "string" },
+        dt: { format: "date-time", type: "string" },
+        ip: { format: "ipv6", type: "string" },
+        t: { format: "time", type: "string" },
+      },
+      type: "object",
+    };
+
+    expect(
+      validateAgainstSourceSchema(schema, {
+        d: "2024-02-29",
+        dt: "2026-03-01T23:59:60+23:59",
+        ip: "::ffff:1.2.3.4",
+        t: "00:59:59-05:30",
+      }).ok
+    ).toBe(true);
+
+    expect(validateAgainstSourceSchema(schema, { d: "2026-02-31" }).ok).toBe(
+      false
+    );
+    expect(validateAgainstSourceSchema(schema, { t: "99:99:99Z" }).ok).toBe(
+      false
+    );
+    expect(
+      validateAgainstSourceSchema(schema, { t: "12:00:00+24:00" }).ok
+    ).toBe(false);
+    expect(
+      validateAgainstSourceSchema(schema, { dt: "2026-02-31T12:00:00Z" }).ok
+    ).toBe(false);
+    expect(
+      validateAgainstSourceSchema(schema, { dt: "2026-03-01T99:99:99Z" }).ok
+    ).toBe(false);
+    expect(validateAgainstSourceSchema(schema, { ip: "::::" }).ok).toBe(false);
+    expect(validateAgainstSourceSchema(schema, { ip: "1:2:3" }).ok).toBe(false);
+  });
+
+  it("follows chained $refs with cycle guard and evaluates Draft 2020-12 sibling keywords", () => {
+    const chained = {
+      $defs: {
+        A: { $ref: "#/$defs/B", maximum: 10 },
+        B: { minimum: 5, type: "integer" },
+        ObjBase: {
+          properties: { a: { type: "string" } },
+          required: ["a"],
+          type: "object",
+        },
+      },
+      properties: {
+        count: { $ref: "#/$defs/A" },
+        item: {
+          $ref: "#/$defs/ObjBase",
+          properties: { b: { type: "integer" } },
+          required: ["b"],
+        },
+      },
+      type: "object",
+    };
+
+    expect(
+      validateAgainstSourceSchema(chained, {
+        count: 7,
+        item: { a: "ok", b: 1 },
+      }).ok
+    ).toBe(true);
+    expect(validateAgainstSourceSchema(chained, { count: 12 }).ok).toBe(false);
+    expect(validateAgainstSourceSchema(chained, { count: 2 }).ok).toBe(false);
+    expect(validateAgainstSourceSchema(chained, { item: { b: 1 } }).ok).toBe(
+      false
+    );
+    expect(validateAgainstSourceSchema(chained, { item: { a: "ok" } }).ok).toBe(
+      false
+    );
+
+    const cyclic = {
+      $defs: {
+        CycleA: { $ref: "#/$defs/CycleB" },
+        CycleB: { $ref: "#/$defs/CycleA" },
+      },
+      properties: { loop: { $ref: "#/$defs/CycleA" } },
+      type: "object",
+    };
+    const cyclicRes = validateAgainstSourceSchema(cyclic, { loop: "x" });
+    expect(cyclicRes.ok).toBe(false);
+    if (!cyclicRes.ok) {
+      expect(cyclicRes.issues[0]?.code).toBe("CYCLIC_REF");
+    }
+  });
+
+  it("decodes null sentinels via schema graph ($ref, unions, dotted keys), handles optional const, and preserves anyOf alongside oneOf", () => {
+    const complex = {
+      $defs: {
+        Filter: {
+          additionalProperties: false,
+          properties: {
+            "nested.key": { type: "string" },
+            tag: { type: "string" },
+          },
+          required: [],
+          type: "object",
+        },
+      },
+      additionalProperties: false,
+      properties: {
+        choice: {
+          oneOf: [
+            {
+              additionalProperties: false,
+              properties: {
+                kind: { const: "a" },
+                opt: { type: "string" },
+              },
+              required: ["kind"],
+              type: "object",
+            },
+            {
+              additionalProperties: false,
+              properties: {
+                kind: { const: "b" },
+                opt: { type: ["string", "null"] },
+              },
+              required: ["kind", "opt"],
+              type: "object",
+            },
+          ],
+        },
+        filter: { $ref: "#/$defs/Filter" },
+        "top.dotted": { type: "string" },
+        version: { const: "v1", type: "string" },
+      },
+      required: ["choice", "filter"],
+      type: "object",
+    };
+
+    const compiled = compileToolInputSchema(
+      complex,
+      "openai.responses.function.strict"
+    );
+    expect(compiled.wireSchema).toBeDefined();
+    const wireProps = compiled.wireSchema?.properties as Record<
+      string,
+      Record<string, unknown>
+    >;
+    expect(wireProps.version).toEqual({
+      anyOf: [{ const: "v1", type: "string" }, { type: "null" }],
+    });
+
+    expect(
+      compiled.validate({
+        choice: { kind: "a", opt: null },
+        filter: { "nested.key": null, tag: null },
+        "top.dotted": null,
+        version: null,
+      })
+    ).toEqual({
+      ok: true,
+      value: {
+        choice: { kind: "a" },
+        filter: {},
+      },
+    });
+    // Branch B has required nullable `opt` — null MUST be preserved!
+    expect(
+      compiled.validate({
+        choice: { kind: "b", opt: null },
+        filter: { "nested.key": "keep", tag: null },
+        "top.dotted": "kept",
+        version: "v1",
+      })
+    ).toEqual({
+      ok: true,
+      value: {
+        choice: { kind: "b", opt: null },
+        filter: { "nested.key": "keep" },
+        "top.dotted": "kept",
+        version: "v1",
+      },
+    });
+
+    // Lowering oneOf on a node that already has anyOf must not clobber anyOf.
+    const bothUnions = {
+      additionalProperties: false,
+      properties: {
+        x: {
+          anyOf: [{ type: "string" }, { type: "integer" }],
+          oneOf: [
+            { minLength: 1, type: "string" },
+            { minimum: 1, type: "integer" },
+          ],
+        },
+      },
+      required: ["x"],
+      type: "object",
+    };
+    const anthropicCompiled = compileToolInputSchema(
+      bothUnions,
+      "anthropic.messages.tool.strict.raw"
+    );
+    expect(anthropicCompiled.wireSchema).toBeDefined();
+    const anthropicProps = (anthropicCompiled.wireSchema?.properties ??
+      {}) as Record<string, Record<string, unknown>>;
+    const anthropicX = anthropicProps.x;
+    expect(anthropicX?.allOf).toHaveLength(2);
+    expect(anthropicX?.anyOf).toBeUndefined();
+
+    const openaiCompiled = compileToolInputSchema(
+      bothUnions,
+      "openai.responses.function.strict"
+    );
+    expect(openaiCompiled.wireSchema).toBeUndefined();
+    expect(openaiCompiled.diagnostics).toContainEqual(
+      expect.objectContaining({ code: "ONE_OF_CONFLICTS_WITH_ANY_OF" })
+    );
+  });
+
+  it("handles adversarial long property names in did-you-mean without quadratic memory blowup and validates implicit-object root schemas in wrapper", async () => {
+    const schema = {
+      additionalProperties: false,
+      properties: { query: { type: "string" } },
+      required: ["query"],
+      type: "object",
+    };
+    const hugeKey = "q".repeat(10_000);
+    const res = validateAgainstSourceSchema(schema, {
+      [hugeKey]: "bad",
+      query: "ok",
+    });
+    expect(res.ok).toBe(false);
+
+    // Wrapper enforces root object schemas even when `type: "object"` is omitted.
+    const host = createInMemoryHost();
+    const execute = vi.fn(({ sku }: { sku: string }) => ({ sku }));
+    const finish = (): StreamPart => ({
+      finishReason: { raw: "stop", unified: "stop" },
+      type: "finish",
+      usage: mockLanguageModelV4Text("").usage,
+    });
+    let calls = 0;
+    const thread = new Agent({
+      host,
+      model: createStreamingMockLanguageModelV4(() => {
+        calls += 1;
+        if (calls === 1) {
+          return Promise.resolve({
+            stream: convertArrayToReadableStream<StreamPart>([
+              {
+                input: '{"extra":true}',
+                toolCallId: "call_implicit_1",
+                toolName: "implicit_obj",
+                type: "tool-call",
+              },
+              finish(),
+            ]),
+          });
+        }
+        return Promise.resolve({
+          stream: convertArrayToReadableStream<StreamPart>([
+            { id: "t1", type: "text-start" },
+            { delta: "Done.", id: "t1", type: "text-delta" },
+            { id: "t1", type: "text-end" },
+            finish(),
+          ]),
+        });
+      }),
+      tools: {
+        implicit_obj: tool({
+          description: "Tool with implicit object root schema.",
+          execute,
+          inputSchema: jsonSchema<{ sku: string }>({
+            additionalProperties: false,
+            properties: { sku: { type: "string" } },
+            required: ["sku"],
+          }),
+        }),
+      },
+    }).thread("implicit-object-root");
+
+    try {
+      await collect(await thread.send("Run implicit_obj"));
+      expect(execute).not.toHaveBeenCalled();
+    } finally {
+      await thread.dispose();
+    }
   });
 });

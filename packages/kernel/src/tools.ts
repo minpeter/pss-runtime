@@ -127,26 +127,53 @@ function isDisallowedEchoChar(codePoint: number): boolean {
   );
 }
 
+function skipAnsiEscape(text: string, index: number): number {
+  const next = text.charCodeAt(index + 1);
+  if (next === 0x5b) {
+    let cursor = index + 2;
+    while (cursor < text.length) {
+      const ch = text.charCodeAt(cursor);
+      cursor += 1;
+      if (ch >= 0x40 && ch <= 0x7e) {
+        return cursor;
+      }
+    }
+    return cursor;
+  }
+  if (next === 0x5d) {
+    let cursor = index + 2;
+    while (cursor < text.length) {
+      const ch = text.charCodeAt(cursor);
+      if (ch === 0x07) {
+        return cursor + 1;
+      }
+      if (ch === 0x1b && text.charCodeAt(cursor + 1) === 0x5c) {
+        return cursor + 2;
+      }
+      cursor += 1;
+    }
+    return cursor;
+  }
+  return index + 1;
+}
+
 function sanitizeEcho(text: string, maxLength = 40): string {
   const safeChars: string[] = [];
-  let inAnsiCsi = false;
-  for (const ch of text) {
-    const cp = ch.codePointAt(0) ?? 0;
+  let index = 0;
+  while (index < text.length) {
+    const cp = text.codePointAt(index) ?? 0;
+    const step = cp > 0xff_ff ? 2 : 1;
     if (cp === 0x1b) {
-      inAnsiCsi = true;
+      index = skipAnsiEscape(text, index);
       continue;
     }
-    if (inAnsiCsi) {
-      if (cp >= 0x40 && cp <= 0x7e && cp !== 0x5b) {
-        inAnsiCsi = false;
-      }
-      continue;
-    }
+    const ch = text.slice(index, index + step);
     if (ch === "\t" || ch === "\n" || ch === "\r") {
       safeChars.push(" ");
     } else if (!isDisallowedEchoChar(cp)) {
       safeChars.push(ch);
     }
+    index += step;
   }
   const cleaned = safeChars.join("").replace(/\s+/g, " ").trim();
   const codePoints = Array.from(cleaned);
@@ -272,7 +299,11 @@ function parseToolInput<T>(
     .slice(0, 3)
     .map((issue) => {
       const path =
-        issue.path.length === 0 ? "$" : `$.${issue.path.map(String).join(".")}`;
+        issue.path.length === 0
+          ? "$"
+          : `$.${issue.path
+              .map((segment) => sanitizeEcho(String(segment), 40))
+              .join(".")}`;
       return `${path}: ${sanitizeEcho(issue.message, 80)}`;
     })
     .join("; ");
@@ -294,7 +325,7 @@ export async function invokeTool(
   const canonicalName = resolveKernelToolName(name);
   switch (canonicalName) {
     case "catalog_list": {
-      parseToolInput("catalog_list", listInput, args ?? {});
+      parseToolInput("catalog_list", listInput, args === undefined ? {} : args);
       const products =
         (await storage.get<typeof catalog>("catalog")) ?? catalog;
       signal.throwIfAborted();

@@ -54,6 +54,22 @@ export function normalizeToolCallIds(
   ) as ToolSet;
 }
 
+function isObjectRootSchema(schema: Record<string, unknown>): boolean {
+  if (schema.type === "object") {
+    return true;
+  }
+  if (Array.isArray(schema.type) && schema.type.includes("object")) {
+    return true;
+  }
+  return (
+    schema.type === undefined &&
+    (isRecord(schema.properties) ||
+      Array.isArray(schema.required) ||
+      schema.additionalProperties !== undefined ||
+      isRecord(schema.patternProperties))
+  );
+}
+
 function ensureCanonicalValidatedInputSchema(definition: unknown): unknown {
   try {
     if (!isPlainRecord(definition)) {
@@ -131,7 +147,7 @@ function ensureCanonicalValidatedInputSchema(definition: unknown): unknown {
         {
           validate: async (value) => {
             const resolved = await resolveCanonical();
-            if (!isRecord(resolved) || resolved.type !== "object") {
+            if (!(isRecord(resolved) && isObjectRootSchema(resolved))) {
               return { success: true, value };
             }
             const checked = validateAgainstSourceSchema(resolved, value);

@@ -367,4 +367,31 @@ test("supports no-arg catalog.list and reports actionable structured tool errors
       },
     ],
   });
+
+  // Explicit null must not be coerced to {} for catalog.list.
+  const nullList = await (
+    await execute(session, "tools.catalog.list(null)")
+  ).json();
+  expect(nullList).toMatchObject({
+    status: "error",
+    calls: [
+      {
+        tool: "catalog.list",
+        status: "error",
+        errorCode: "VALIDATION_ERROR",
+        retryable: true,
+      },
+    ],
+  });
+
+  // OSC escape sequences in SKU echo and issue paths must be stripped.
+  const oscSku = await (
+    await execute(
+      session,
+      'tools.pricing.quote({sku:"\\u001b]8;;https://evil.example\\u0007click\\u001b]8;;\\u0007",quantity:1})'
+    )
+  ).json();
+  expect(oscSku.calls[0].error).not.toContain("\u001b");
+  expect(oscSku.calls[0].error).not.toContain("evil.example");
+  expect(oscSku.calls[0].error).toContain("click");
 });
