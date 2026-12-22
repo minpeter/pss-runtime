@@ -1,5 +1,6 @@
 import { asSchema, jsonSchema, type ModelMessage, type ToolSet } from "ai";
 import type { PreparedModelToolChoice } from "./model-step-preparation";
+import { canonicalizeJsonValue } from "./tool-schema-canonical";
 
 const promptUnitEncoder = new TextEncoder();
 
@@ -56,11 +57,11 @@ export const defaultModelPromptMeasurementProfile = Object.freeze({
     });
     return {
       fixedFingerprint: JSON.stringify(
-        {
+        canonicalizeJsonValue({
           instructions: input.instructions,
           toolChoice,
           tools: input.tools,
-        },
+        }),
         promptTokenEstimateReplacer
       ),
       fixedUnits,
@@ -123,7 +124,10 @@ export async function materializeModelPromptTools(
             })
           : tool.description;
       const schema = asSchema(tool.inputSchema);
-      const resolvedInputSchema = await schema.jsonSchema;
+      const rawResolvedInputSchema = await schema.jsonSchema;
+      const resolvedInputSchema = canonicalizeJsonValue(
+        rawResolvedInputSchema
+      ) as typeof rawResolvedInputSchema;
       const promptTool = {
         ...(description === undefined ? {} : { description }),
         ...(tool.inputExamples === undefined

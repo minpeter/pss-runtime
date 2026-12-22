@@ -81,6 +81,45 @@ export type {
   PrepareModelStepResult,
 } from "./llm/model-step-preparation";
 export type { AgentToolChoice } from "./llm/model-step-types";
+export {
+  canonicalizeJsonValue,
+  computeToolDefinitionHash,
+  isPortableToolName,
+  NO_ARG_TOOL_INPUT_SCHEMA,
+  noArgToolInputSchema,
+  normalizePortableToolName,
+  PORTABLE_TOOL_NAME_PATTERN,
+  sanitizeUntrustedToolText,
+  serializeCanonicalJson,
+  type ToolDefinitionHashInput,
+} from "./llm/tool-schema-canonical";
+export {
+  auditToolSchema,
+  compileToolInputSchema,
+  createStrictToolInputSchema,
+  TOOL_SCHEMA_TARGET_PROFILES,
+  type ToolSchemaAuditOptions,
+  type ToolSchemaAuditResult,
+  type ToolSchemaCompileResult,
+  type ToolSchemaDecoder,
+  type ToolSchemaDiagnostic,
+  type ToolSchemaEnforcement,
+  type ToolSchemaFidelity,
+  type ToolSchemaTargetId,
+  type ToolSchemaTargetProfile,
+} from "./llm/tool-schema-compiler";
+export {
+  type ActionableToolErrorDetail,
+  type ActionableToolErrorPayload,
+  type CreateActionableToolErrorOptions,
+  createActionableToolError,
+  SourceSchemaValidationError,
+  type SourceSchemaValidationOptions,
+  type SourceSchemaValidationResult,
+  type ToolExecutionErrorCode,
+  type ToolValidationIssue,
+  validateAgainstSourceSchema,
+} from "./llm/tool-schema-validator";
 export type {
   ImagePrepareDiagnostics,
   ImagePreparePath,

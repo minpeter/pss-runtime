@@ -1,5 +1,6 @@
 import { asSchema, jsonSchema, type ToolSet } from "ai";
 import {
+  compareToolNames,
   isPlainRecord,
   propertyDescriptorInPrototypeChain,
 } from "./tool-property-descriptors";
@@ -120,7 +121,7 @@ function immutableJsonObjectSnapshot(
   ancestors: WeakSet<object>
 ): unknown | typeof INPUT_SCHEMA_SNAPSHOT_UNAVAILABLE {
   const snapshot: Record<string, unknown> = Object.create(null);
-  for (const key of Object.keys(value)) {
+  for (const key of Object.keys(value).sort(compareToolNames)) {
     const nested = snapshotJsonDataProperty(value, key, ancestors);
     if (nested === INPUT_SCHEMA_SNAPSHOT_UNAVAILABLE) {
       return nested;

@@ -51,11 +51,17 @@ export function createDelegateToReaderTool(options: {
     inputSchema: jsonSchema<DelegateInput>({
       additionalProperties: false,
       properties: {
-        description: { type: "string" },
+        description: {
+          description:
+            'Optional short human-readable label for the background task, for example "Read pricing FAQ".',
+          minLength: 1,
+          type: "string",
+        },
         prompt: {
           type: "string",
+          minLength: 1,
           description:
-            "Task prompt to forward to the reader agent. Must be a single string.",
+            "Task prompt to forward to the reader agent as a single string.",
         },
       },
       required: ["prompt"],

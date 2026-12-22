@@ -1,7 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import { z } from "zod";
 import { KernelExecutionError, QuickJsKernel } from "./kernel";
-import { invokeTool, toolDefinitions } from "./tools";
+import {
+  invokeTool,
+  type KernelToolErrorCode,
+  ToolError,
+  toolDefinitions,
+} from "./tools";
 
 interface Env {
   readonly KERNELS: DurableObjectNamespace<Kernel>;
@@ -15,7 +20,13 @@ type ToolCall = {
 } & (
   | { readonly status: "pending" }
   | { readonly status: "ok"; readonly result: Json }
-  | { readonly status: "error"; readonly error: string }
+  | {
+      readonly status: "error";
+      readonly error: string;
+      readonly errorCode?: KernelToolErrorCode;
+      readonly retryable?: boolean;
+      readonly retryHint?: string;
+    }
 );
 
 const evalInput = z.object({ code: z.string().min(1).max(16_000) }).strict();
@@ -69,6 +80,13 @@ export class Kernel extends DurableObject<Env> {
                 ...base,
                 status: "error",
                 error: errorMessage(error),
+                ...(error instanceof ToolError
+                  ? {
+                      errorCode: error.code,
+                      retryable: error.retryable,
+                      retryHint: error.retryHint,
+                    }
+                  : {}),
               };
               throw error;
             }

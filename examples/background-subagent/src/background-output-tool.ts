@@ -17,7 +17,8 @@ export function createBackgroundOutputTool({
   readonly parentThreadKey: string;
 }) {
   return tool<BackgroundOutputInput, unknown, Record<string, unknown>>({
-    description: "Retrieve the result of a background reader task.",
+    description:
+      "Retrieve the current status and stored output of a background reader task by task_id. Use this after receiving a completion notification for a task launched by delegate_to_reader. Do not use this to start a new delegation; use delegate_to_reader instead. Returns { task_id, subagent, status, result }. Read-only; rejects tasks owned by another thread or namespace.",
     execute: async ({ task_id }) => {
       const record = await executionHost.store.turns.get(
         `background:${task_id}`
@@ -47,7 +48,12 @@ export function createBackgroundOutputTool({
     inputSchema: jsonSchema<BackgroundOutputInput>({
       additionalProperties: false,
       properties: {
-        task_id: { type: "string" },
+        task_id: {
+          description:
+            "Opaque background task identifier returned by delegate_to_reader.",
+          minLength: 1,
+          type: "string",
+        },
       },
       required: ["task_id"],
       type: "object",

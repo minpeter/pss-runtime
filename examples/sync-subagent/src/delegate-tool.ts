@@ -46,8 +46,9 @@ export function createDelegateToReaderTool(options: {
       properties: {
         prompt: {
           type: "string",
+          minLength: 1,
           description:
-            "reader Task prompt to forward to the agent. Must be a single string.",
+            "Task prompt to forward to the reader agent as a single string.",
         },
       },
       required: ["prompt"],

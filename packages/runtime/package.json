@@ -129,6 +129,7 @@
     "libheif-js": "^1.23.7"
   },
   "devDependencies": {
+    "@ai-sdk/openai-compatible": "3.0.109",
     "agents": "0.37.1",
     "tsdown": "^0.23.11",
     "tsx": "^4.23.16",

@@ -15,7 +15,7 @@ interface ReadFileInput {
 export function createReadFileTool() {
   return tool<ReadFileInput, string, Record<string, unknown>>({
     description:
-      "Example fixtures/kb Read the text file from the knowledgebase. The path is fixtures/ must be below.",
+      "Read a UTF-8 text file from the example fixtures/kb knowledge base. Use this when answering questions grounded in local knowledge-base markdown documents. Do not use this to access files outside fixtures/ or write files. Returns the full UTF-8 file contents as a string. Read-only; rejects paths escaping fixtures/.",
     execute: async ({ path }) => {
       const resolvedPath = resolve(fixturesRoot, path);
       const insideFixtures =
@@ -32,7 +32,9 @@ export function createReadFileTool() {
       properties: {
         path: {
           type: "string",
-          description: 'fixtures/ Relative path below. Yes: "kb/pricing.md".',
+          minLength: 1,
+          description:
+            'Relative path below fixtures/, for example "kb/pricing.md".',
         },
       },
       required: ["path"],
