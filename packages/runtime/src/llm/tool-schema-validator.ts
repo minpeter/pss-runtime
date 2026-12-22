@@ -91,7 +91,9 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const DATE_TIME_PATTERN =
   /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_EMAIL_LENGTH = 254;
+const MAX_EMAIL_LOCAL_LENGTH = 64;
+const WHITESPACE_PATTERN = /\s/;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const IPV4_PATTERN =
@@ -813,6 +815,30 @@ function describeValueType(value: unknown): string {
   return typeof value;
 }
 
+function isValidEmailFormat(value: string): boolean {
+  if (
+    value.length === 0 ||
+    value.length > MAX_EMAIL_LENGTH ||
+    WHITESPACE_PATTERN.test(value)
+  ) {
+    return false;
+  }
+  const atIndex = value.indexOf("@");
+  if (atIndex <= 0 || atIndex !== value.lastIndexOf("@")) {
+    return false;
+  }
+  const localPart = value.slice(0, atIndex);
+  const domainPart = value.slice(atIndex + 1);
+  if (
+    localPart.length > MAX_EMAIL_LOCAL_LENGTH ||
+    domainPart.length < 3 ||
+    !domainPart.includes(".")
+  ) {
+    return false;
+  }
+  return domainPart.split(".").every((label) => label.length > 0);
+}
+
 function matchesFormat(format: string, value: string): boolean {
   switch (format) {
     case "date":
@@ -825,7 +851,7 @@ function matchesFormat(format: string, value: string): boolean {
     case "date-time":
       return DATE_TIME_PATTERN.test(value) && !Number.isNaN(Date.parse(value));
     case "email":
-      return EMAIL_PATTERN.test(value);
+      return isValidEmailFormat(value);
     case "uuid":
       return UUID_PATTERN.test(value);
     case "ipv4":

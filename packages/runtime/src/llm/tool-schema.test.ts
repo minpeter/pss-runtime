@@ -130,6 +130,13 @@ describe("tool-schema canonical serialization and naming", () => {
     expect(normalizePortableToolName("  pricing / quote! ")).toBe(
       "pricing_quote"
     );
+    expect(normalizePortableToolName("___only_underscores___")).toBe(
+      "only_underscores"
+    );
+    expect(normalizePortableToolName("_".repeat(10_000))).toBe("");
+    expect(
+      normalizePortableToolName(`a${"_".repeat(10_000)}b`).length
+    ).toBeLessThanOrEqual(64);
   });
 
   it("sanitizes ANSI, control, and bidi sequences and truncates echoed untrusted text (C30)", () => {
@@ -550,6 +557,50 @@ describe("tool-schema 4-layer compiler conformance (Group A & D)", () => {
 });
 
 describe("Layer 4 runtime validation & end-to-end recovery loop", () => {
+  it("validates email formats in linear time with RFC 5321 bounds", () => {
+    const schema = {
+      additionalProperties: false,
+      properties: {
+        email: { format: "email", type: "string" },
+      },
+      required: ["email"],
+      type: "object",
+    };
+
+    expect(
+      validateAgainstSourceSchema(schema, { email: "ada@example.com" }).ok
+    ).toBe(true);
+    expect(
+      validateAgainstSourceSchema(schema, { email: "user+tag@sub.example.org" })
+        .ok
+    ).toBe(true);
+    expect(
+      validateAgainstSourceSchema(schema, { email: "missing-at.example.com" })
+        .ok
+    ).toBe(false);
+    expect(
+      validateAgainstSourceSchema(schema, { email: "a@b@example.com" }).ok
+    ).toBe(false);
+    expect(
+      validateAgainstSourceSchema(schema, { email: "ada@.example.com" }).ok
+    ).toBe(false);
+    expect(
+      validateAgainstSourceSchema(schema, { email: "ada@example..com" }).ok
+    ).toBe(false);
+    expect(
+      validateAgainstSourceSchema(schema, { email: "ada@example.com." }).ok
+    ).toBe(false);
+    expect(
+      validateAgainstSourceSchema(schema, { email: "ada @example.com" }).ok
+    ).toBe(false);
+    // Adversarial polynomial-regex input must reject immediately.
+    expect(
+      validateAgainstSourceSchema(schema, {
+        email: `!@!.${"!.".repeat(5000)}`,
+      }).ok
+    ).toBe(false);
+  });
+
   it("provides actionable did-you-mean hints and allowed enum values on validation errors", () => {
     const schema = {
       additionalProperties: false,

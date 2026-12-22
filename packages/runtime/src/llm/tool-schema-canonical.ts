@@ -111,12 +111,16 @@ export function isPortableToolName(name: string): boolean {
  * portable identifier matching `^[a-zA-Z0-9_-]{1,64}$` (`catalog_search`).
  */
 export function normalizePortableToolName(name: string): string {
-  const cleaned = name
-    .trim()
-    .replace(/[^a-zA-Z0-9_-]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 64);
-  return cleaned;
+  const replaced = name.trim().replace(/[^a-zA-Z0-9_-]+/g, "_");
+  let start = 0;
+  while (start < replaced.length && replaced.charCodeAt(start) === 0x5f) {
+    start += 1;
+  }
+  let end = replaced.length;
+  while (end > start && replaced.charCodeAt(end - 1) === 0x5f) {
+    end -= 1;
+  }
+  return replaced.slice(start, end).slice(0, 64);
 }
 
 /**
