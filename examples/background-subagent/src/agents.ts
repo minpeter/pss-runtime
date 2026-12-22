@@ -36,7 +36,7 @@ export async function createCoordinatorAgent(
       "Delegate knowledge-base lookups to the reader agent in the background with delegate_to_reader.",
       "After receiving a task_id, you can continue the conversation without waiting for the task to complete.",
       "Do not call background_output until receiving a <system-reminder>.",
-      "After notification, retrieve the result with background_output({ task_id, block: true }) and summarize it, including the file paths cited by the reader.",
+      "After notification, retrieve the result with background_output({ task_id }) and summarize it, including the file paths cited by the reader.",
     ].join(" "),
     model,
     namespace: coordinatorNamespace,

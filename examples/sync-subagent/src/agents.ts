@@ -8,7 +8,7 @@ import { createReadFileTool } from "./read-file-tool";
 export async function createReaderAgent(model: LanguageModel) {
   return await createAgent({
     instructions:
-      "fixtures/kb/ Document read_fileRead only the files associated with the request, and be sure to write down the path to the file based on your response..",
+      "Read documents in fixtures/kb/ with read_file. Read only files relevant to the request, and always cite the source file paths in your response.",
     model,
     namespace: "reader",
     tools: {
@@ -28,14 +28,14 @@ export async function createCoordinatorAgent(
 
   return await createAgent({
     instructions:
-      "Coordinate conversations. Knowledge base lookups readerTO delegate_to_readerand delegate it to, readerForward the file path quoted by to the user.",
+      "Coordinate the conversation. Delegate knowledge-base lookups to the reader agent with delegate_to_reader and forward the file paths cited by the reader to the user.",
     model,
     namespace: coordinatorNamespace,
     hooks: createConversationHooks(),
     tools: {
       delegate_to_reader: createDelegateToReaderTool({
         description:
-          "Read the knowledgebase article. reader Delegate to agents.",
+          "Delegate a knowledge-base lookup synchronously to the reader agent and wait for its answer. Use this when the user asks a question that requires reading fixtures/kb documents. Do not use this for general replies that need no fixture lookup. Returns { result, subagent, text } with the reader's cited answer. Blocks until the reader finishes or aborts.",
         parentAgentNamespace: parentThreadNamespace(
           coordinatorNamespace,
           options.threadKey

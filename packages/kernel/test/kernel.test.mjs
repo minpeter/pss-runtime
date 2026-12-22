@@ -272,3 +272,99 @@ test("serializes overlapping cells while async host tools are running", async ()
   // Then: no increment is lost across the host await boundary.
   expect(results.map((result) => result.result).sort()).toEqual([1, 2]);
 });
+
+const PORTABLE_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+const NEGATIVE_ROUTING_PATTERN = /Do not use/i;
+
+test("exposes portable, canonical, routing-first tool schemas on GET /tools", async () => {
+  const first = await request("/tools");
+  const second = await request("/tools");
+  const firstText = await first.text();
+  const secondText = await second.text();
+
+  expect(first.status).toBe(200);
+  // Byte-identical canonical serialization across requests (prompt-cache stability).
+  expect(firstText).toBe(secondText);
+
+  const { tools } = JSON.parse(firstText);
+  expect(tools.map((tool) => tool.name)).toEqual([
+    "catalog_list",
+    "catalog_search",
+    "pricing_quote",
+    "notes_save",
+    "notes_get",
+  ]);
+
+  for (const tool of tools) {
+    expect(tool.name).toMatch(PORTABLE_NAME_PATTERN);
+    expect(typeof tool.guestPath).toBe("string");
+    expect(typeof tool.description).toBe("string");
+    expect(tool.description.length).toBeGreaterThan(80);
+    expect(tool.description).toMatch(NEGATIVE_ROUTING_PATTERN);
+    expect(tool.inputSchema).toMatchObject({
+      additionalProperties: false,
+      type: "object",
+    });
+    expect(tool.input).toEqual(tool.inputSchema);
+  }
+
+  const listTool = tools.find((tool) => tool.name === "catalog_list");
+  expect(listTool.inputSchema).toMatchObject({
+    additionalProperties: false,
+    properties: {},
+    required: [],
+    type: "object",
+  });
+});
+
+test("supports no-arg catalog.list and reports actionable structured tool errors", async () => {
+  const session = crypto.randomUUID();
+  const listed = await (
+    await execute(session, "tools.catalog.list({})")
+  ).json();
+  expect(listed).toMatchObject({
+    status: "ok",
+    calls: [{ tool: "catalog.list", status: "ok" }],
+  });
+  expect(listed.result).toHaveLength(3);
+
+  const unknownSku = await (
+    await execute(
+      session,
+      'tools.pricing.quote({sku:"\\u001b[31mmissing-sku-with-very-long-untrusted-payload-1234567890",quantity:1})'
+    )
+  ).json();
+  expect(unknownSku).toMatchObject({
+    status: "error",
+    stateReset: true,
+    calls: [
+      {
+        tool: "pricing.quote",
+        status: "error",
+        errorCode: "NOT_FOUND",
+        retryable: true,
+      },
+    ],
+  });
+  expect(unknownSku.calls[0].retryHint).toContain("kbd-basic");
+  expect(unknownSku.calls[0].error).not.toContain("\u001b");
+  expect(unknownSku.calls[0].error).not.toContain("1234567890");
+
+  const badQuantity = await (
+    await execute(
+      session,
+      'tools.pricing.quote({sku:"kbd-basic",quantity:1.5})'
+    )
+  ).json();
+  expect(badQuantity).toMatchObject({
+    status: "error",
+    calls: [
+      {
+        tool: "pricing.quote",
+        status: "error",
+        errorCode: "VALIDATION_ERROR",
+        retryable: true,
+      },
+    ],
+  });
+});

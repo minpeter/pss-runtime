@@ -1,4 +1,5 @@
-import type { ModelMessage, ToolSet } from "ai";
+import { asSchema, jsonSchema, type ModelMessage, type ToolSet } from "ai";
+import { isRecord } from "../internal/guards";
 import { publicToolCallId } from "./tool-call-ids";
 import {
   ToolExecutionNeedsRecoveryError,
@@ -10,7 +11,19 @@ import type {
   RuntimeToolExecutionResult,
   RuntimeToolRetryPolicy,
 } from "./tool-execution-types";
+import {
+  isPlainRecord,
+  propertyDescriptorInPrototypeChain,
+  safeOwnDataProperty,
+} from "./tool-property-descriptors";
+import { canonicalizeJsonValue } from "./tool-schema-canonical";
+import {
+  SourceSchemaValidationError,
+  validateAgainstSourceSchema,
+} from "./tool-schema-validator";
 import { ToolStepProgress } from "./tool-step-progress";
+
+const AI_SCHEMA_SYMBOL = Symbol.for("vercel.ai.schema");
 
 export function normalizeToolCallIds(
   tools: ToolSet | undefined,
@@ -26,13 +39,119 @@ export function normalizeToolCallIds(
     Object.entries(tools).map(([name, candidate]) => [
       name,
       observeToolExecution(
-        wrapToolExecute(name, candidate, toolCallIds, toolExecution, progress),
+        wrapToolExecute(
+          name,
+          ensureCanonicalValidatedInputSchema(candidate),
+          toolCallIds,
+          toolExecution,
+          progress
+        ),
         name,
         toolCallIds,
         progress
       ),
     ])
   ) as ToolSet;
+}
+
+function ensureCanonicalValidatedInputSchema(definition: unknown): unknown {
+  try {
+    if (!isPlainRecord(definition)) {
+      return definition;
+    }
+    const typeProp = safeOwnDataProperty(definition, "type");
+    if (typeProp.status === "data" && typeProp.value === "provider") {
+      return definition;
+    }
+    const schemaProp = safeOwnDataProperty(definition, "inputSchema");
+    if (schemaProp.status !== "data" || schemaProp.value === undefined) {
+      return definition;
+    }
+    const rawSchema = schemaProp.value;
+    if (
+      rawSchema === null ||
+      typeof rawSchema !== "object" ||
+      propertyDescriptorInPrototypeChain(rawSchema, "~standard") !== undefined
+    ) {
+      return definition;
+    }
+    const schemaRecord = rawSchema as Record<PropertyKey, unknown>;
+    if (schemaRecord[AI_SCHEMA_SYMBOL] !== true) {
+      return definition;
+    }
+    const validateProp = safeOwnDataProperty(
+      schemaRecord as Record<string, unknown>,
+      "validate"
+    );
+    if (validateProp.status !== "data" || validateProp.value !== undefined) {
+      return definition;
+    }
+
+    let cachedSchema: Record<string, unknown> | undefined;
+    const resolveCanonical = (): unknown => {
+      if (cachedSchema !== undefined) {
+        return cachedSchema;
+      }
+      const rawJsonSchema = asSchema(
+        rawSchema as Parameters<typeof asSchema>[0]
+      ).jsonSchema;
+      if (
+        rawJsonSchema !== null &&
+        typeof rawJsonSchema === "object" &&
+        "then" in rawJsonSchema &&
+        typeof (rawJsonSchema as PromiseLike<unknown>).then === "function"
+      ) {
+        return Promise.resolve(rawJsonSchema).then((resolved) => {
+          if (isRecord(resolved)) {
+            const canonical = canonicalizeJsonValue(resolved) as Record<
+              string,
+              unknown
+            >;
+            cachedSchema = canonical;
+            return canonical;
+          }
+          return resolved;
+        });
+      }
+      if (isRecord(rawJsonSchema)) {
+        const canonical = canonicalizeJsonValue(rawJsonSchema) as Record<
+          string,
+          unknown
+        >;
+        cachedSchema = canonical;
+        return canonical;
+      }
+      return rawJsonSchema;
+    };
+
+    return {
+      ...definition,
+      inputSchema: jsonSchema(
+        resolveCanonical as Parameters<typeof jsonSchema>[0],
+        {
+          validate: async (value) => {
+            const resolved = await resolveCanonical();
+            if (!isRecord(resolved) || resolved.type !== "object") {
+              return { success: true, value };
+            }
+            const checked = validateAgainstSourceSchema(resolved, value);
+            if (checked.ok) {
+              return { success: true, value: checked.value };
+            }
+            return {
+              error: new SourceSchemaValidationError(
+                checked.error,
+                checked.issues
+              ),
+              success: false,
+            };
+          },
+        }
+      ),
+    };
+  } catch {
+    return definition;
+  }
 }
 
 function observeToolExecution(

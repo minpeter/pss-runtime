@@ -133,7 +133,7 @@ export class QuickJsKernel {
     const tools = vm.newObject();
     try {
       for (const [namespace, methods] of [
-        ["catalog", ["search"]],
+        ["catalog", ["list", "search"]],
         ["pricing", ["quote"]],
         ["notes", ["save", "get"]],
       ] as const) {
