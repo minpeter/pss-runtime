@@ -31,26 +31,26 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@ai-sdk/openai-compatible": "3.0.100",
-    "@chat-adapter/state-memory": "4.45.0",
-    "@chat-adapter/telegram": "4.45.0",
+    "@ai-sdk/openai-compatible": "3.0.109",
+    "@chat-adapter/state-memory": "4.49.0",
+    "@chat-adapter/telegram": "4.49.0",
     "@minpeter/pss-runtime": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
-    "@trpc/client": "11.36.5",
-    "@trpc/server": "11.36.5",
-    "agents": "0.35.0",
-    "chat": "4.45.0",
-    "evlog": "^2.36.0",
+    "@trpc/client": "11.37.2",
+    "@trpc/server": "11.37.2",
+    "agents": "0.37.1",
+    "chat": "4.49.0",
+    "evlog": "^2.41.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261203.1",
-    "@types/node": "^26.6.6",
-    "cf": "^1.0.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
+    "cf": "^1.2.0",
     "npm-run-all": "^4.1.5",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.12",
-    "wrangler": "^4.166.0"
+    "wrangler": "^4.176.0"
   }
 }
