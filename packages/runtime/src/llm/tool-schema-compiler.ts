@@ -8,6 +8,7 @@ import {
   sanitizeUntrustedToolText,
 } from "./tool-schema-canonical";
 import {
+  resolveLocalRef,
   SourceSchemaValidationError,
   type SourceSchemaValidationResult,
   validateAgainstSourceSchema,
@@ -316,7 +317,11 @@ export function compileToolInputSchema<TSource = unknown>(
 ): ToolSchemaCompileResult<TSource> {
   const profile = TOOL_SCHEMA_TARGET_PROFILES[targetId];
   const diagnostics: ToolSchemaDiagnostic[] = [];
-  const nullSentinelPaths = new Set<string>();
+  const sentinelKeysBySchema = new WeakMap<
+    Record<string, unknown>,
+    Set<string>
+  >();
+  let sentinelCount = 0;
   let blocked = false;
 
   if (sourceSchema.type !== "object") {
@@ -350,14 +355,17 @@ export function compileToolInputSchema<TSource = unknown>(
     ? undefined
     : compileNode({
         diagnostics,
-        nullSentinelPaths,
         onBlock: () => {
           blocked = true;
+        },
+        onSentinelRecorded: () => {
+          sentinelCount += 1;
         },
         path: "$",
         profile,
         rootSchema: sourceSchema,
         schema: sourceSchema,
+        sentinelKeysBySchema,
         visitingRefs: new Set(),
       });
 
@@ -385,7 +393,7 @@ export function compileToolInputSchema<TSource = unknown>(
   let decoder: ToolSchemaDecoder = "identity";
   if (blocked) {
     decoder = "none";
-  } else if (nullSentinelPaths.size > 0) {
+  } else if (sentinelCount > 0) {
     decoder = "null-sentinel-to-missing";
   }
 
@@ -393,7 +401,14 @@ export function compileToolInputSchema<TSource = unknown>(
     if (decoder !== "null-sentinel-to-missing") {
       return wireArgs;
     }
-    return decodeNullSentinels(wireArgs, "$", nullSentinelPaths);
+    return decodeNullSentinelsBySchema({
+      depth: 0,
+      rootSchema: sourceSchema,
+      schema: sourceSchema,
+      sentinelKeysBySchema,
+      value: wireArgs,
+      visitedRefs: new Set(),
+    });
   };
 
   const validate = (args: unknown): SourceSchemaValidationResult<TSource> =>
@@ -586,7 +601,11 @@ function auditSchemaNode(
   }
   seen.add(node);
 
-  if (typeof node.$ref === "string" && !node.$ref.startsWith("#/")) {
+  if (
+    typeof node.$ref === "string" &&
+    node.$ref !== "#" &&
+    !node.$ref.startsWith("#/")
+  ) {
     diagnostics.push({
       action: "Inline external references locally before compilation.",
       code: "EXTERNAL_REF_FORBIDDEN",
@@ -630,12 +649,13 @@ function auditSchemaNode(
 
 interface CompileNodeContext {
   readonly diagnostics: ToolSchemaDiagnostic[];
-  readonly nullSentinelPaths: Set<string>;
   readonly onBlock: () => void;
+  readonly onSentinelRecorded: () => void;
   readonly path: string;
   readonly profile: ToolSchemaTargetProfile;
   readonly rootSchema: Record<string, unknown>;
   readonly schema: Record<string, unknown>;
+  readonly sentinelKeysBySchema: WeakMap<Record<string, unknown>, Set<string>>;
   readonly visitingRefs: Set<string>;
 }
 
@@ -643,12 +663,11 @@ interface CompileNodeContext {
 function compileNode(
   ctx: CompileNodeContext
 ): Record<string, unknown> | undefined {
-  const { diagnostics, nullSentinelPaths, onBlock, path, profile, schema } =
-    ctx;
+  const { diagnostics, onBlock, path, profile, schema } = ctx;
   const out: Record<string, unknown> = {};
 
   if (typeof schema.$ref === "string") {
-    if (!schema.$ref.startsWith("#/")) {
+    if (schema.$ref !== "#" && !schema.$ref.startsWith("#/")) {
       diagnostics.push({
         action: "Inline external $ref before compilation.",
         code: "EXTERNAL_REF_FORBIDDEN",
@@ -684,6 +703,7 @@ function compileNode(
       key === "required" ||
       key === "additionalProperties" ||
       key === "items" ||
+      key === "prefixItems" ||
       key === "anyOf" ||
       key === "oneOf" ||
       key === "allOf" ||
@@ -844,6 +864,39 @@ function compileNode(
     }
     if (profile.allowOneOf) {
       out.oneOf = branches;
+    } else if (Array.isArray(out.anyOf)) {
+      if (profile.unsupportedKeywords.has("allOf")) {
+        diagnostics.push({
+          action:
+            "Combine oneOf and anyOf into a single union branch for targets that reject allOf.",
+          code: "ONE_OF_CONFLICTS_WITH_ANY_OF",
+          distinction_lost: true,
+          enforcement: "none",
+          fidelity: "unsupported",
+          message: `Cannot lower oneOf alongside existing anyOf for target "${profile.id}" without allOf.`,
+          path: `${path}.oneOf`,
+        });
+        onBlock();
+        return;
+      }
+      const existingAnyOf = out.anyOf;
+      out.anyOf = undefined;
+      const existingAllOf = Array.isArray(out.allOf) ? out.allOf : [];
+      out.allOf = [
+        ...existingAllOf,
+        { anyOf: existingAnyOf },
+        { anyOf: branches },
+      ];
+      diagnostics.push({
+        action:
+          "Enforce exclusive branch matching in the Layer 4 runtime validator.",
+        code: "ONE_OF_LOWERED_TO_ANY_OF",
+        distinction_lost: false,
+        enforcement: "runtime",
+        fidelity: "lossy",
+        message: `Lowered oneOf to anyOf inside allOf alongside existing anyOf for target "${profile.id}"; runtime validator enforces exclusivity.`,
+        path: `${path}.oneOf`,
+      });
     } else {
       out.anyOf = branches;
       diagnostics.push({
@@ -857,6 +910,24 @@ function compileNode(
         path: `${path}.oneOf`,
       });
     }
+  }
+
+  if (Array.isArray(schema.prefixItems)) {
+    const compiledPrefixItems: Record<string, unknown>[] = [];
+    for (let index = 0; index < schema.prefixItems.length; index += 1) {
+      const itemSchema = schema.prefixItems[index];
+      if (isRecord(itemSchema)) {
+        const compiled = compileNode({
+          ...ctx,
+          path: `${path}.prefixItems[${index}]`,
+          schema: itemSchema,
+        });
+        if (compiled) {
+          compiledPrefixItems.push(compiled);
+        }
+      }
+    }
+    out.prefixItems = compiledPrefixItems;
   }
 
   if (isRecord(schema.items)) {
@@ -874,11 +945,23 @@ function compileNode(
     compileObjectSection({
       ...ctx,
       out,
-      nullSentinelPaths,
     });
   }
 
   return out;
+}
+
+function recordNullSentinelKey(
+  sentinelKeysBySchema: WeakMap<Record<string, unknown>, Set<string>>,
+  objectSchema: Record<string, unknown>,
+  key: string
+): void {
+  let keys = sentinelKeysBySchema.get(objectSchema);
+  if (!keys) {
+    keys = new Set<string>();
+    sentinelKeysBySchema.set(objectSchema, keys);
+  }
+  keys.add(key);
 }
 
 function compileObjectProperty(
@@ -889,7 +972,16 @@ function compileObjectProperty(
   compiledProps: Record<string, unknown>,
   compiledRequired: string[]
 ): boolean {
-  const { diagnostics, nullSentinelPaths, onBlock, path, profile } = ctx;
+  const {
+    diagnostics,
+    onBlock,
+    onSentinelRecorded,
+    path,
+    profile,
+    rootSchema,
+    schema,
+    sentinelKeysBySchema,
+  } = ctx;
   if (!isRecord(rawProp)) {
     diagnostics.push({
       action: "Replace non-object property schema with a JSON Schema object.",
@@ -923,7 +1015,7 @@ function compileObjectProperty(
   }
 
   // Optional field on an all-properties-required target (C04 vs C05).
-  if (schemaPermitsNull(rawProp)) {
+  if (schemaPermitsNull(rawProp, rootSchema)) {
     diagnostics.push({
       action:
         "Reject by default or explicitly choose whether missing and null may be merged in the contract.",
@@ -940,7 +1032,8 @@ function compileObjectProperty(
 
   compiledProps[key] = encodeOptionalAsNullSentinel(compiledProp);
   compiledRequired.push(key);
-  nullSentinelPaths.add(propPath);
+  recordNullSentinelKey(sentinelKeysBySchema, schema, key);
+  onSentinelRecorded();
   diagnostics.push({
     action:
       "Decode wire null back to missing before validating against the source contract.",
@@ -1040,7 +1133,21 @@ function compileObjectSection(
   out.required = compiledRequired;
 }
 
-function schemaPermitsNull(schema: Record<string, unknown>): boolean {
+function schemaPermitsNull(
+  schema: Record<string, unknown>,
+  rootSchema: Record<string, unknown>,
+  visitedRefs: ReadonlySet<string> = new Set()
+): boolean {
+  if (typeof schema.$ref === "string" && !visitedRefs.has(schema.$ref)) {
+    const resolved = resolveLocalRef(rootSchema, schema.$ref);
+    if (resolved) {
+      const nextVisited = new Set(visitedRefs);
+      nextVisited.add(schema.$ref);
+      if (schemaPermitsNull(resolved, rootSchema, nextVisited)) {
+        return true;
+      }
+    }
+  }
   if (schema.nullable === true) {
     return true;
   }
@@ -1050,18 +1157,27 @@ function schemaPermitsNull(schema: Record<string, unknown>): boolean {
   if (Array.isArray(schema.type) && schema.type.includes("null")) {
     return true;
   }
+  if (Object.hasOwn(schema, "const") && schema.const === null) {
+    return true;
+  }
   if (Array.isArray(schema.enum) && schema.enum.includes(null)) {
     return true;
   }
   if (
     Array.isArray(schema.anyOf) &&
-    schema.anyOf.some((branch) => isRecord(branch) && schemaPermitsNull(branch))
+    schema.anyOf.some(
+      (branch) =>
+        isRecord(branch) && schemaPermitsNull(branch, rootSchema, visitedRefs)
+    )
   ) {
     return true;
   }
   if (
     Array.isArray(schema.oneOf) &&
-    schema.oneOf.some((branch) => isRecord(branch) && schemaPermitsNull(branch))
+    schema.oneOf.some(
+      (branch) =>
+        isRecord(branch) && schemaPermitsNull(branch, rootSchema, visitedRefs)
+    )
   ) {
     return true;
   }
@@ -1071,11 +1187,13 @@ function schemaPermitsNull(schema: Record<string, unknown>): boolean {
 function encodeOptionalAsNullSentinel(
   compiledProp: Record<string, unknown>
 ): Record<string, unknown> {
-  // If $ref or composition is present, wrap in anyOf: [prop, { type: "null" }].
+  // If $ref, const, or composition is present, wrap in anyOf: [prop, { type: "null" }].
   if (
     typeof compiledProp.$ref === "string" ||
+    Object.hasOwn(compiledProp, "const") ||
     Array.isArray(compiledProp.anyOf) ||
-    Array.isArray(compiledProp.oneOf)
+    Array.isArray(compiledProp.oneOf) ||
+    Array.isArray(compiledProp.allOf)
   ) {
     return {
       anyOf: [compiledProp, { type: "null" }],
@@ -1099,26 +1217,194 @@ function encodeOptionalAsNullSentinel(
   return encoded;
 }
 
-function decodeNullSentinels(
-  value: unknown,
-  path: string,
-  sentinelPaths: ReadonlySet<string>
+const MAX_DECODE_DEPTH = 64;
+
+interface DecodeNullSentinelsInput {
+  readonly depth: number;
+  readonly rootSchema: Record<string, unknown>;
+  readonly schema: Record<string, unknown>;
+  readonly sentinelKeysBySchema: WeakMap<Record<string, unknown>, Set<string>>;
+  readonly value: unknown;
+  readonly visitedRefs: ReadonlySet<string>;
+}
+
+function makeBranchValidationSchema(
+  branch: Record<string, unknown>,
+  rootSchema: Record<string, unknown>
+): Record<string, unknown> {
+  const wrapper: Record<string, unknown> = { ...branch };
+  if (isRecord(rootSchema.$defs) && !Object.hasOwn(wrapper, "$defs")) {
+    wrapper.$defs = rootSchema.$defs;
+  }
+  if (
+    isRecord(rootSchema.definitions) &&
+    !Object.hasOwn(wrapper, "definitions")
+  ) {
+    wrapper.definitions = rootSchema.definitions;
+  }
+  return wrapper;
+}
+
+function decodeUnionBranches(
+  input: DecodeNullSentinelsInput,
+  branches: readonly unknown[]
 ): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) =>
-      decodeNullSentinels(item, `${path}.items`, sentinelPaths)
-    );
-  }
-  if (!isRecord(value)) {
-    return value;
-  }
-  const decoded: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value)) {
-    const childPath = `${path}.${key}`;
-    if (entry === null && sentinelPaths.has(childPath)) {
+  const { depth, rootSchema, sentinelKeysBySchema, value } = input;
+  for (const branch of branches) {
+    if (!isRecord(branch)) {
       continue;
     }
-    decoded[key] = decodeNullSentinels(entry, childPath, sentinelPaths);
+    const candidate = decodeNullSentinelsBySchema({
+      depth: depth + 1,
+      rootSchema,
+      schema: branch,
+      sentinelKeysBySchema,
+      value,
+      visitedRefs: new Set(),
+    });
+    const validationSchema = makeBranchValidationSchema(branch, rootSchema);
+    if (validateAgainstSourceSchema(validationSchema, candidate).ok) {
+      return candidate;
+    }
+  }
+  return value;
+}
+
+function decodeArrayElements(
+  items: readonly unknown[],
+  input: DecodeNullSentinelsInput
+): unknown[] {
+  const { depth, rootSchema, schema, sentinelKeysBySchema } = input;
+  const prefixItems = Array.isArray(schema.prefixItems)
+    ? schema.prefixItems
+    : undefined;
+  const itemsSchema = isRecord(schema.items) ? schema.items : undefined;
+  return items.map((item, index) => {
+    const elementSchema =
+      prefixItems && index < prefixItems.length
+        ? prefixItems[index]
+        : itemsSchema;
+    if (!isRecord(elementSchema)) {
+      return item;
+    }
+    return decodeNullSentinelsBySchema({
+      depth: depth + 1,
+      rootSchema,
+      schema: elementSchema,
+      sentinelKeysBySchema,
+      value: item,
+      visitedRefs: new Set(),
+    });
+  });
+}
+
+function decodeObjectEntries(
+  record: Record<string, unknown>,
+  input: DecodeNullSentinelsInput
+): Record<string, unknown> {
+  const { depth, rootSchema, schema, sentinelKeysBySchema } = input;
+  const sentinelKeys = sentinelKeysBySchema.get(schema);
+  const properties = isRecord(schema.properties)
+    ? schema.properties
+    : undefined;
+  const additionalPropsSchema = isRecord(schema.additionalProperties)
+    ? schema.additionalProperties
+    : undefined;
+
+  const decoded: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(record)) {
+    if (entry === null && sentinelKeys?.has(key)) {
+      continue;
+    }
+    const propSchema =
+      properties && Object.hasOwn(properties, key)
+        ? properties[key]
+        : additionalPropsSchema;
+    decoded[key] = isRecord(propSchema)
+      ? decodeNullSentinelsBySchema({
+          depth: depth + 1,
+          rootSchema,
+          schema: propSchema,
+          sentinelKeysBySchema,
+          value: entry,
+          visitedRefs: new Set(),
+        })
+      : entry;
   }
   return decoded;
+}
+
+function decodeCombinatorBranches(
+  input: DecodeNullSentinelsInput,
+  initialValue: unknown
+): unknown {
+  const { depth, rootSchema, schema, sentinelKeysBySchema, visitedRefs } =
+    input;
+  let currentValue = initialValue;
+
+  if (typeof schema.$ref === "string" && !visitedRefs.has(schema.$ref)) {
+    const resolved = resolveLocalRef(rootSchema, schema.$ref);
+    if (resolved) {
+      const nextVisited = new Set(visitedRefs);
+      nextVisited.add(schema.$ref);
+      currentValue = decodeNullSentinelsBySchema({
+        depth: depth + 1,
+        rootSchema,
+        schema: resolved,
+        sentinelKeysBySchema,
+        value: currentValue,
+        visitedRefs: nextVisited,
+      });
+    }
+  }
+
+  if (Array.isArray(schema.allOf)) {
+    for (const branch of schema.allOf) {
+      if (isRecord(branch)) {
+        currentValue = decodeNullSentinelsBySchema({
+          depth: depth + 1,
+          rootSchema,
+          schema: branch,
+          sentinelKeysBySchema,
+          value: currentValue,
+          visitedRefs: new Set(),
+        });
+      }
+    }
+  }
+
+  if (Array.isArray(schema.anyOf)) {
+    currentValue = decodeUnionBranches(
+      { ...input, value: currentValue },
+      schema.anyOf
+    );
+  }
+
+  if (Array.isArray(schema.oneOf)) {
+    currentValue = decodeUnionBranches(
+      { ...input, value: currentValue },
+      schema.oneOf
+    );
+  }
+
+  return currentValue;
+}
+
+function decodeNullSentinelsBySchema(input: DecodeNullSentinelsInput): unknown {
+  if (
+    input.depth > MAX_DECODE_DEPTH ||
+    input.value === null ||
+    typeof input.value !== "object"
+  ) {
+    return input.value;
+  }
+
+  const currentValue = decodeCombinatorBranches(input, input.value);
+  if (Array.isArray(currentValue)) {
+    return decodeArrayElements(currentValue, input);
+  }
+  if (isRecord(currentValue)) {
+    return decodeObjectEntries(currentValue, input);
+  }
+  return currentValue;
 }
