@@ -1,3 +1,9 @@
+## @minpeter/pss-runtime@0.3.1
+
+### Fix runtime concurrency, lifecycle, and durable scheduler invariants
+
+Fixed seven concurrency and state-transition bugs identified via TLA-ts formal verification across file-lock reaping, thread drain refresh/abort fencing, failed thread kill state transitions, blocking compaction isolation, legacy transactional turn transitions, and multi-prefix Durable Object alarm scheduling.
+
 ## @minpeter/pss-runtime@0.3.0
 
 ### Update pi-tui to 1.x and AI SDK dependencies
