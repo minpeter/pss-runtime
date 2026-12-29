@@ -12,7 +12,6 @@
     "dependencies:apps/coding-agent/package.json#@fontsource-variable/noto-sans-thai",
     "dependencies:apps/coding-agent/package.json#@resvg/resvg-wasm",
     "dependencies:apps/coding-agent/package.json#beautiful-mermaid",
-    "dependencies:apps/coding-agent/package.json#fast-png",
     "dependencies:apps/coding-agent/package.json#mathjax",
     "dependencies:experimental/pss-image-codec-edge-qa/package.json#@jsquash/avif",
     "dependencies:experimental/pss-image-codec-edge-qa/package.json#@jsquash/webp",

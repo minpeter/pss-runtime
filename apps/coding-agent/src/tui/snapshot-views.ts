@@ -89,18 +89,38 @@ export class SnapshotMarkdown extends Markdown {
     super.setText(text);
   }
   captureCold(width: number): ColdContent {
-    const { highlightCode, codeBlockIndent, ...styles } = this.#theme;
+    const {
+      highlightCode,
+      codeBlockIndent,
+      resolveLink,
+      showLinkUrls,
+      ...styles
+    } = this.#theme;
     const highlighted: Record<string, readonly string[]> = {};
+    const resolvedLinks: Record<string, string | null> = {};
     let rows: readonly string[];
-    if (highlightCode) {
-      // Highlight once synchronously while HOT. COLD only looks up copied runs.
-      const capturingTheme = {
+    if (highlightCode || resolveLink) {
+      // Capture callback results once synchronously while HOT. COLD only looks up copied data.
+      const capturingTheme: MarkdownTheme = {
         ...this.#theme,
-        highlightCode: (code: string, language?: string) => {
-          const lines = highlightCode(code, language);
-          highlighted[JSON.stringify([code, language])] = [...lines];
-          return lines;
-        },
+        ...(highlightCode
+          ? {
+              highlightCode: (code: string, language?: string) => {
+                const lines = highlightCode(code, language);
+                highlighted[JSON.stringify([code, language])] = [...lines];
+                return lines;
+              },
+            }
+          : {}),
+        ...(resolveLink
+          ? {
+              resolveLink: (href: string) => {
+                const resolved = resolveLink(href);
+                resolvedLinks[href] = resolved ?? null;
+                return resolved;
+              },
+            }
+          : {}),
       };
       rows = new Markdown(
         this.#source,
@@ -116,8 +136,10 @@ export class SnapshotMarkdown extends Markdown {
       ...Object.fromEntries(
         Object.entries(styles).map(([key, value]) => [key, captureStyle(value)])
       ),
-      codeBlockIndent,
+      ...(codeBlockIndent === undefined ? {} : { codeBlockIndent }),
+      ...(showLinkUrls === undefined ? {} : { showLinkUrls }),
       ...(highlightCode ? { highlighted } : {}),
+      ...(resolveLink ? { resolvedLinks } : {}),
     } as ColdTheme;
     const { color, bgColor, ...flags } = this.#style ?? {};
     return preservePresentation(

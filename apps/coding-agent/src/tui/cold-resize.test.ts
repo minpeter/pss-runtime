@@ -259,6 +259,42 @@ describe("COLD resize layout", () => {
     expect(plain(snapshot.render(120)).join("")).toContain("LOWER_CASE");
   });
 
+  it("preserves showLinkUrls and captures resolveLink once without retaining callbacks", () => {
+    const source = "Read [the docs](https://example.invalid/guide) now.";
+    for (const showLinkUrls of [true, false]) {
+      const linkTheme: MarkdownTheme = { ...theme, showLinkUrls };
+      const view = new SnapshotMarkdown(source, 1, 0, linkTheme);
+      const snapshot = ColdSnapshot.capture(view, 40);
+      for (const width of [80, 32, 40]) {
+        expect(snapshot.render(width)).toEqual(
+          new Markdown(source, 1, 0, linkTheme).render(width)
+        );
+      }
+    }
+    const resolveFn = (href: string) =>
+      href.startsWith("https://") ? href : undefined;
+    const resolveLink = vi.fn(resolveFn);
+    const mutableTheme: MarkdownTheme = {
+      ...theme,
+      showLinkUrls: true,
+      resolveLink,
+    };
+    const view = new SnapshotMarkdown(source, 1, 0, mutableTheme);
+    const snapshot = ColdSnapshot.capture(view, 40);
+    const calls = resolveLink.mock.calls.length;
+    mutableTheme.resolveLink = () => "https://mutated.invalid";
+    for (const width of [80, 32, 40]) {
+      expect(snapshot.render(width)).toEqual(
+        new Markdown(source, 1, 0, {
+          ...theme,
+          showLinkUrls: true,
+          resolveLink: resolveFn,
+        }).render(width)
+      );
+    }
+    expect(resolveLink).toHaveBeenCalledTimes(calls);
+  });
+
   it("keeps genuine blank lines and hard breaks in a sealed startup-like Text", () => {
     let width = 24;
     const owner = new TranscriptOwner(() => width);

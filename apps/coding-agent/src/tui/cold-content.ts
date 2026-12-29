@@ -64,11 +64,13 @@ export interface ColdStyle {
 }
 type StyleKey = Exclude<
   keyof MarkdownTheme,
-  "highlightCode" | "codeBlockIndent"
+  "highlightCode" | "codeBlockIndent" | "resolveLink" | "showLinkUrls"
 >;
 export type ColdTheme = Readonly<Record<StyleKey, ColdStyle>> & {
   readonly codeBlockIndent?: string;
   readonly highlighted?: Readonly<Record<string, readonly string[]>>;
+  readonly resolvedLinks?: Readonly<Record<string, string | null>>;
+  readonly showLinkUrls?: boolean;
 };
 export interface ColdTextStyle {
   readonly bgColor?: ColdStyle;
@@ -135,12 +137,19 @@ const styleFunction =
   (text: string): string =>
     `${style.before}${text}${style.after}`;
 export const restoreTheme = (theme: ColdTheme): MarkdownTheme => {
-  const { highlighted, codeBlockIndent, ...styles } = theme;
+  const {
+    highlighted,
+    resolvedLinks,
+    codeBlockIndent,
+    showLinkUrls,
+    ...styles
+  } = theme;
   return {
     ...(Object.fromEntries(
       Object.entries(styles).map(([key, value]) => [key, styleFunction(value)])
     ) as Record<StyleKey, (text: string) => string>),
-    codeBlockIndent,
+    ...(codeBlockIndent === undefined ? {} : { codeBlockIndent }),
+    ...(showLinkUrls === undefined ? {} : { showLinkUrls }),
     ...(highlighted
       ? {
           highlightCode: (code: string, language?: string) => {
@@ -149,6 +158,16 @@ export const restoreTheme = (theme: ColdTheme): MarkdownTheme => {
               throw new Error("Uncaptured COLD code highlighting");
             }
             return [...rows];
+          },
+        }
+      : {}),
+    ...(resolvedLinks
+      ? {
+          resolveLink: (href: string) => {
+            if (!Object.hasOwn(resolvedLinks, href)) {
+              throw new Error("Uncaptured COLD link resolution");
+            }
+            return resolvedLinks[href] ?? undefined;
           },
         }
       : {}),
