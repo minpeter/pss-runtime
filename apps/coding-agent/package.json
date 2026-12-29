@@ -99,7 +99,7 @@
     "@ai-sdk/openai": "4.0.141",
     "@ai-sdk/openai-compatible": "3.0.109",
     "@earendil-works/pi-tui": "^1.10.0",
-    "@fontsource-variable/noto-sans": "5.3.1",
+    "@fontsource-variable/noto-sans": "6.0.0",
     "@fontsource-variable/noto-sans-arabic": "5.3.1",
     "@fontsource-variable/noto-sans-devanagari": "5.3.2",
     "@fontsource-variable/noto-sans-hebrew": "5.3.1",
