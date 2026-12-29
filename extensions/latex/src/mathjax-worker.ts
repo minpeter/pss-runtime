@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { parentPort } from "node:worker_threads";
@@ -44,6 +44,8 @@ const VIEW_BOX_PATTERN = /\bviewBox="[^"]+"/u;
 const WIDTH_PATTERN = /\bwidth="[^"]+"/u;
 const HEIGHT_PATTERN = /\bheight="[^"]+"/u;
 const WHITESPACE_PATTERN = /\s+/u;
+const FONT_URL_PATTERN =
+  /url\(\s*["']?\.\/files\/([^"')/\\]+\.woff2)["']?\s*\)/gu;
 const SCRIPT_PACKAGES = [
   ["@fontsource-variable/noto-sans-arabic", /\p{Script=Arabic}/u],
   ["@fontsource-variable/noto-sans-hebrew", /\p{Script=Hebrew}/u],
@@ -91,13 +93,21 @@ const readFonts = (packageName: string): Promise<Uint8Array[]> => {
     return cached;
   }
   const promise = (async () => {
-    const root = join(
-      dirname(require.resolve(`${packageName}/package.json`)),
-      "files"
-    );
-    const names = (await readdir(root)).filter((name) =>
-      name.endsWith("-wght-normal.woff2")
-    );
+    const packageRoot = dirname(require.resolve(`${packageName}/package.json`));
+    const root = join(packageRoot, "files");
+    const css = await readFile(join(packageRoot, "index.css"), "utf8");
+    const names = [
+      ...new Set(
+        Array.from(css.matchAll(FONT_URL_PATTERN), (match) => match[1]).filter(
+          (name): name is string => Boolean(name)
+        )
+      ),
+    ];
+    if (names.length === 0) {
+      throw new Error(
+        `No woff2 font slices declared in ${packageName}/index.css`
+      );
+    }
     const output: Uint8Array[] = [];
     let cursor = 0;
     await Promise.all(

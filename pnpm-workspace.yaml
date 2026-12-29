@@ -42,6 +42,18 @@ auditConfig:
     # reached only through @vercel/agent-eval in the private experimental
     # nextjs-bench, which requires it.
     - GHSA-mrhx-c7xc-m3w5
+    # domutils <=4.0.2 (6 DoS advisories): no patched 3.x release exists, and
+    # overriding to domutils@4.x breaks cheerio@1.2.0 -> cheerio-select@2.1.0 ->
+    # css-select@5.2.2 at runtime (TypeError: adapter.isTag is not a function,
+    # because domutils@4 removed the isTag/domhandler re-exports). Reached only
+    # through @minpeter/opensearch -> cheerio@1.2.0 until upstream cheerio
+    # migrates to css-select@7 / domutils@4.
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-67qx-9g9r-35qr
+    - GHSA-qx47-vpjg-465w
+    - GHSA-f3vc-4w2g-4762
+    - GHSA-5pwf-qwq7-cwxj
+    - GHSA-pvqx-4ghw-x6gp
 allowBuilds:
   core-js-pure: true
   cpu-features: false

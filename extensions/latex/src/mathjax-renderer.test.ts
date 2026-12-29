@@ -13,6 +13,7 @@ const visibleBounds = (png: Buffer) => {
   let minY = image.height;
   let maxX = -1;
   let maxY = -1;
+  let opaquePixels = 0;
   const alpha = image.channels - 1;
   for (let y = 0; y < image.height; y += 1) {
     for (let x = 0; x < image.width; x += 1) {
@@ -20,13 +21,36 @@ const visibleBounds = (png: Buffer) => {
       if ((image.data[offset + alpha] ?? 0) === 0) {
         continue;
       }
+      opaquePixels += 1;
       minX = Math.min(minX, x);
       minY = Math.min(minY, y);
       maxX = Math.max(maxX, x);
       maxY = Math.max(maxY, y);
     }
   }
-  return { height: maxY - minY + 1, image, width: maxX - minX + 1 };
+  return {
+    height: maxY - minY + 1,
+    image,
+    opaquePixels,
+    width: maxX - minX + 1,
+  };
+};
+
+const withCjkLocale = async <T>(
+  locale: string,
+  fn: () => Promise<T>
+): Promise<T> => {
+  const original = process.env.PSS_LATEX_CJK_LOCALE;
+  process.env.PSS_LATEX_CJK_LOCALE = locale;
+  try {
+    return await fn();
+  } finally {
+    if (original === undefined) {
+      delete process.env.PSS_LATEX_CJK_LOCALE;
+    } else {
+      process.env.PSS_LATEX_CJK_LOCALE = original;
+    }
+  }
 };
 
 describe("MathJax and resvg WASM renderer", () => {
@@ -37,6 +61,7 @@ describe("MathJax and resvg WASM renderer", () => {
     ["Arabic/Hebrew", String.raw`\text{مرحبا שלום}`],
     ["Devanagari", String.raw`\text{नमस्ते दुनिया}`],
     ["Thai", String.raw`\text{สวัสดีชาวโลก}`],
+    ["Cyrillic", String.raw`\text{Привет мир}`],
   ])(
     "renders %s formulas from bundled assets",
     async (_name, formula) => {
@@ -45,6 +70,52 @@ describe("MathJax and resvg WASM renderer", () => {
       expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
       expect(bounds.width).toBeGreaterThan(0);
       expect(bounds.height).toBeGreaterThan(0);
+      expect(bounds.opaquePixels).toBeGreaterThan(0);
+    },
+    30_000
+  );
+
+  it.each([
+    [
+      "Korean Hangul",
+      "ko",
+      String.raw`\text{가}`,
+      String.raw`\text{가한힣 방정식}`,
+    ],
+    [
+      "Japanese Kana and Kanji",
+      "ja",
+      String.raw`\text{あ}`,
+      String.raw`\text{あカ漢 方程式}`,
+    ],
+    [
+      "Simplified Chinese",
+      "zh-Hans",
+      String.raw`\text{椭}`,
+      String.raw`\text{椭圆曲线 微积分}`,
+    ],
+    [
+      "Traditional Chinese",
+      "zh-Hant",
+      String.raw`\text{橢}`,
+      String.raw`\text{橢圓曲線 微積分}`,
+    ],
+  ])(
+    "renders pure %s glyphs across v6 unicode-range font slices without silent drop",
+    async (_name, locale, singleGlyphFormula, multiGlyphFormula) => {
+      await withCjkLocale(locale, async () => {
+        const single = visibleBounds(
+          await renderMathJaxPng(singleGlyphFormula, "#2468ac")
+        );
+        const multi = visibleBounds(
+          await renderMathJaxPng(multiGlyphFormula, "#2468ac")
+        );
+        expect(single.width).toBeGreaterThan(0);
+        expect(single.height).toBeGreaterThan(0);
+        expect(single.opaquePixels).toBeGreaterThan(0);
+        expect(multi.width).toBeGreaterThan(single.width);
+        expect(multi.opaquePixels).toBeGreaterThan(single.opaquePixels);
+      });
     },
     30_000
   );
