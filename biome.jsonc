@@ -24,7 +24,8 @@
       "!!experimental/nextjs-bench/evals",
       "!!experimental/nextjs-bench/.artifacts",
       "!!experimental/nextjs-bench/.evals-checkout",
-      "!!experimental/nextjs-bench/.evals-staging"
+      "!!experimental/nextjs-bench/.evals-staging",
+      "!!benchmarks/results/campaigns"
     ]
   },
   "assist": {

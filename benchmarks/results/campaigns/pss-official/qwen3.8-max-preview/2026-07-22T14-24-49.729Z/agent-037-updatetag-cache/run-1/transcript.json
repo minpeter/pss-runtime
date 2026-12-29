@@ -1,0 +1,32 @@
+{
+  "agent": "pss",
+  "model": "qwen3.8-max-preview",
+  "events": [],
+  "summary": {
+    "totalTurns": 0,
+    "toolCalls": {
+      "file_read": 0,
+      "file_write": 0,
+      "file_edit": 0,
+      "shell": 0,
+      "web_fetch": 0,
+      "web_search": 0,
+      "glob": 0,
+      "grep": 0,
+      "list_dir": 0,
+      "agent_task": 0,
+      "unknown": 0
+    },
+    "totalToolCalls": 0,
+    "webFetches": [],
+    "filesRead": [],
+    "filesModified": [],
+    "shellCommands": [],
+    "errors": [],
+    "thinkingBlocks": 0
+  },
+  "parseSuccess": false,
+  "parseErrors": [
+    "No parser available for agent: pss. Supported agents: claude-code, codex, opencode, gemini, cursor"
+  ]
+}

@@ -13,6 +13,7 @@
     "**/.tegami/**",
     "**/coverage/**",
     "experimental/nextjs-bench/results/**",
+    "benchmarks/results/campaigns/**",
     "**/CHANGELOG.md",
     "**/LICENSE.md",
     "**/pnpm-lock.yaml",
