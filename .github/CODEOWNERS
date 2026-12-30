@@ -29,6 +29,9 @@
 # Live-provider benchmarks and experiments.
 /experimental/          @minpeter
 
+# Archived benchmark results and validation harness.
+/benchmarks/            @minpeter
+
 # Documentation, ADRs, RFCs, and runbooks.
 /docs/                  @minpeter
 

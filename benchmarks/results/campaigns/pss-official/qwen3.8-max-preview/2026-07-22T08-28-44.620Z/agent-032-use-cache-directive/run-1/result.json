@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "duration": 737.991,
+  "model": "qwen3.8-max-preview",
+  "outputPaths": {
+    "eval": "./outputs/eval.txt",
+    "scripts": {
+      "build": "./outputs/scripts/build.txt"
+    }
+  }
+}

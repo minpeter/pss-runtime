@@ -1,0 +1,17 @@
+{
+  "agent": "pss",
+  "baseUrl": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+  "earlyExit": true,
+  "fixtureCount": 24,
+  "fixtureSha": "34d92a50266d2b70be5ac8ac147bd270f52d4a12",
+  "model": "qwen3.8-max-preview",
+  "nextVersion": "16.3.0-canary.89",
+  "profile": "official",
+  "pssArtifactSha256": "b8345bd0182a0ca0715aa48a84d2bf9da3ee504dfb689128a7d3eeb5ae5a1cea",
+  "pssGitSha": "110ac465eeb5b3d582632c811189213ce278fe8f",
+  "pssPackageVersion": "0.0.14-next.3",
+  "pssWorkingTreeDirty": true,
+  "runs": 4,
+  "smoke": false,
+  "completedAt": "2026-07-22T08:51:44.627Z"
+}

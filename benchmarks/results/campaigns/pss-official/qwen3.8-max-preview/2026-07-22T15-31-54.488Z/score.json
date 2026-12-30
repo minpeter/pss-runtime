@@ -1,0 +1,207 @@
+{
+  "campaignDirectory": "campaigns/pss-official/qwen3.8-max-preview/2026-07-22T15-31-54.488Z",
+  "manifest": {
+    "agent": "pss",
+    "baseUrl": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1",
+    "earlyExit": true,
+    "fixtureCount": 24,
+    "fixtureSha": "34d92a50266d2b70be5ac8ac147bd270f52d4a12",
+    "model": "qwen3.8-max-preview",
+    "nextVersion": "16.3.0-canary.89",
+    "profile": "official",
+    "pssArtifactSha256": "4acfeceae9719daee2438cafff28f6c7daaa7ecc2dfa650e2726f0d71028a9f0",
+    "pssGitSha": "15fd80102bfaece6bb700f54661b7ed9bc1f6c14",
+    "pssPackageVersion": "0.0.14-next.3",
+    "pssWorkingTreeDirty": false,
+    "runs": 4,
+    "smoke": false,
+    "completedAt": "2026-07-22T15:51:54.530Z"
+  },
+  "score": {
+    "attemptPassRate": 0.14492753623188406,
+    "meanEvalDurationMs": 1111876.7916666667,
+    "officialScore": 0.4166666666666667,
+    "passedAttempts": 10,
+    "passedEvals": 10,
+    "perEval": [
+      {
+        "eval": "agent-000-app-router-migration-simple",
+        "passed": true,
+        "passedRuns": 1,
+        "totalRuns": 1,
+        "meanDurationMs": 1114854
+      },
+      {
+        "eval": "agent-021-avoid-fetch-in-effect",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200001
+      },
+      {
+        "eval": "agent-022-prefer-server-actions",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200001
+      },
+      {
+        "eval": "agent-023-avoid-getserversideprops",
+        "passed": true,
+        "passedRuns": 1,
+        "totalRuns": 1,
+        "meanDurationMs": 462325
+      },
+      {
+        "eval": "agent-024-avoid-redundant-usestate",
+        "passed": true,
+        "passedRuns": 1,
+        "totalRuns": 1,
+        "meanDurationMs": 992905
+      },
+      {
+        "eval": "agent-025-prefer-next-link",
+        "passed": true,
+        "passedRuns": 1,
+        "totalRuns": 2,
+        "meanDurationMs": 1177612
+      },
+      {
+        "eval": "agent-026-no-serial-await",
+        "passed": true,
+        "passedRuns": 1,
+        "totalRuns": 1,
+        "meanDurationMs": 1079093
+      },
+      {
+        "eval": "agent-027-prefer-next-image",
+        "passed": true,
+        "passedRuns": 1,
+        "totalRuns": 1,
+        "meanDurationMs": 1142990
+      },
+      {
+        "eval": "agent-028-prefer-next-font",
+        "passed": true,
+        "passedRuns": 1,
+        "totalRuns": 2,
+        "meanDurationMs": 1115216
+      },
+      {
+        "eval": "agent-029-use-cache-directive",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200002
+      },
+      {
+        "eval": "agent-030-app-router-migration-hard",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200003
+      },
+      {
+        "eval": "agent-031-proxy-middleware",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200006
+      },
+      {
+        "eval": "agent-032-use-cache-directive",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1173107
+      },
+      {
+        "eval": "agent-033-forbidden-auth",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200010
+      },
+      {
+        "eval": "agent-034-async-cookies",
+        "passed": true,
+        "passedRuns": 1,
+        "totalRuns": 2,
+        "meanDurationMs": 937534
+      },
+      {
+        "eval": "agent-035-connection-dynamic",
+        "passed": true,
+        "passedRuns": 1,
+        "totalRuns": 1,
+        "meanDurationMs": 939214
+      },
+      {
+        "eval": "agent-036-after-response",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200021
+      },
+      {
+        "eval": "agent-037-updatetag-cache",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200026
+      },
+      {
+        "eval": "agent-038-refresh-settings",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1119837
+      },
+      {
+        "eval": "agent-039-indirect-proxy",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200032
+      },
+      {
+        "eval": "agent-040-instant",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1051310
+      },
+      {
+        "eval": "agent-041-optimize-ppr-shell",
+        "passed": true,
+        "passedRuns": 1,
+        "totalRuns": 1,
+        "meanDurationMs": 1178876
+      },
+      {
+        "eval": "agent-042-enable-ppr",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200033
+      },
+      {
+        "eval": "agent-043-view-transitions",
+        "passed": false,
+        "passedRuns": 0,
+        "totalRuns": 4,
+        "meanDurationMs": 1200035
+      }
+    ],
+    "totalAttempts": 69,
+    "totalEvals": 24,
+    "usage": {
+      "cacheReadTokens": 560128,
+      "cacheWriteTokens": 0,
+      "inputTokens": 731875,
+      "outputTokens": 42848,
+      "reasoningTokens": 18888,
+      "totalTokens": 774723
+    }
+  }
+}
